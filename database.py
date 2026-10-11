@@ -22,7 +22,7 @@ def _format_sql(query: str) -> str:
 def _init_tables(conn):
     cursor = conn.cursor()
     if USE_POSTGRES:
-        logger.info("Initialisation du schéma PostgreSQL...")
+        logger.info("Initialisation du schÃ©ma PostgreSQL...")
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS sessions (
                 id VARCHAR(255) PRIMARY KEY,
@@ -67,7 +67,7 @@ def _init_tables(conn):
             )
         """)
     else:
-        logger.info("Initialisation du schéma SQLite...")
+        logger.info("Initialisation du schÃ©ma SQLite...")
         import sqlite3
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS sessions (
@@ -282,13 +282,16 @@ def validate_key(api_key: str) -> bool:
     if not api_key:
         return False
     try:
-        from .config import API_KEY as MASTER_KEY
+        from .config import API_KEY as MASTER_KEY, ADMIN_PASSWORD
     except ImportError:
-        from config import API_KEY as MASTER_KEY
+        from config import API_KEY as MASTER_KEY, ADMIN_PASSWORD
     if MASTER_KEY and api_key == MASTER_KEY:
+        return True
+    if ADMIN_PASSWORD and api_key == ADMIN_PASSWORD:
         return True
     sql = _format_sql("SELECT id FROM api_keys WHERE key = ? AND active = 1")
     with get_db() as conn:
         cur = conn.execute(sql, (api_key,))
         row = cur.fetchone()
         return row is not None
+

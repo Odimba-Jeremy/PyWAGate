@@ -96,7 +96,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="PyWAGate - WhatsApp API Gateway",
-    description="Passerelle API WhatsApp sécurisée en Python avec gestionnaire de clés API et webhooks.",
+    description="Passerelle API WhatsApp sécurisée en Python avec écran de connexion, gestionnaire de clés API et webhooks.",
     version="1.0.0",
     lifespan=lifespan
 )
@@ -121,8 +121,7 @@ def verify_api_key(
         else:
             key = authorization.strip()
 
-    # Si aucune clé configurée dans .env et aucune en base, auth ouverte
-    if not config.API_KEY and len(list_api_keys()) == 0:
+    if not config.API_KEY and not config.ADMIN_PASSWORD and len(list_api_keys()) == 0:
         return True
 
     if validate_key(key):
@@ -133,7 +132,7 @@ def verify_api_key(
         detail="Clé API invalide ou manquante. Ajoutez l'en-tête 'X-API-Key: votre_clé' ou 'Authorization: Bearer votre_clé'."
     )
 
-# --- Interactive Web Dashboard ---
+# --- Interactive Web Dashboard with Login Screen ---
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def dashboard():
     return """
@@ -168,6 +167,8 @@ def dashboard():
             button:hover { background: #1ebd5b; }
             button.danger { background: #ff5252; color: #fff; }
             button.danger:hover { background: #e04848; }
+            button.outline { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+            button.outline:hover { background: #111b21; color: #fff; }
             .qr-box { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 220px; background: #111b21; border-radius: 8px; border: 1px dashed var(--border); }
             .logs { max-height: 220px; overflow-y: auto; background: #111b21; padding: 10px; font-family: monospace; font-size: 12px; border-radius: 6px; color: #aebac1; }
             .nav-links a { color: var(--primary); text-decoration: none; margin-left: 15px; font-size: 14px; }
@@ -177,15 +178,36 @@ def dashboard():
             table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
             th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
             th { color: var(--muted); }
+
+            /* Login Screen Styles */
+            #loginSection { max-width: 420px; margin: 80px auto; }
+            .login-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); text-align: center; }
+            .login-icon { font-size: 42px; margin-bottom: 10px; }
         </style>
     </head>
     <body>
-        <div class="container">
+        <!-- 1. Login Screen (Affiché si non connecté) -->
+        <div id="loginSection" style="display: none;">
+            <div class="login-card">
+                <div class="login-icon">🔐</div>
+                <h2 style="border: none; margin-bottom: 5px; color: var(--primary);">PyWAGate</h2>
+                <p style="color: var(--muted); font-size: 13px; margin-bottom: 25px;">
+                    Entrez votre clé API administrateur ou mot de passe maître pour accéder au tableau de bord.
+                </p>
+                <input type="password" id="loginKeyInput" placeholder="Clé API ou mot de passe..." onkeypress="if(event.key === 'Enter') doLogin()">
+                <button onclick="doLogin()" style="margin-top: 5px; padding: 12px;">Se connecter au Dashboard</button>
+                <div id="loginError" style="margin-top: 12px; font-size: 13px; color: #ff5252; display: none;"></div>
+            </div>
+        </div>
+
+        <!-- 2. Dashboard Principal (Affiché une fois connecté) -->
+        <div id="dashboardSection" class="container" style="display: none;">
             <header>
                 <h1>PyWAGate <span>⚡ WhatsApp Gateway</span></h1>
-                <div>
-                    <span class="badge">🔒 Sécurisé par API Key</span>
-                    <span class="nav-links"><a href="/docs" target="_blank">Documentation Swagger →</a></span>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span class="badge">🔒 Connecté & Sécurisé</span>
+                    <span class="nav-links"><a href="/docs" target="_blank">Docs Swagger →</a></span>
+                    <button class="outline" style="width: auto; padding: 4px 10px; font-size: 12px; margin: 0 0 0 10px;" onclick="doLogout()">Déconnexion 🚪</button>
                 </div>
             </header>
 
@@ -205,7 +227,6 @@ def dashboard():
                     <h2>2. Envoyer un message WhatsApp</h2>
                     <input type="text" id="targetPhone" placeholder="Numéro avec indicatif (ex: 243979462270)">
                     <textarea id="messageText" rows="3" placeholder="Votre message texte..."></textarea>
-                    <input type="text" id="authKeyInput" placeholder="Clé API (Optionnel si Master Key dans .env)">
                     <button onclick="sendMessage()">Envoyer le message</button>
                     <div id="sendResult" style="margin-top: 10px; font-size: 13px;"></div>
                 </div>
@@ -215,7 +236,7 @@ def dashboard():
             <div class="card">
                 <h2>3. 🔑 Générateur & Gestion des Clés API</h2>
                 <p style="font-size: 13px; color: var(--muted); margin-top: 0;">
-                    Générez des clés d'accès uniques pour vos applications mobiles, sites web ou scripts afin de sécuriser l'envoi de messages.
+                    Générez des clés d'accès dédiées pour connecter vos applications mobiles, sites web ou bots à cette passerelle.
                 </p>
                 <div style="display: flex; gap: 10px;">
                     <input type="text" id="newKeyName" placeholder="Nom de l'application (ex: CRM, App Mobile, Bot IA)" style="margin-bottom: 0;">
@@ -227,12 +248,21 @@ def dashboard():
                 <h3 style="font-size: 14px; margin-top: 20px; color: var(--muted);">Clés API actives :</h3>
                 <div id="keysTableContainer">Chargement des clés...</div>
 
-                <h3 style="font-size: 14px; margin-top: 25px; color: var(--muted);">Exemple d'intégration dans vos applications :</h3>
-                <pre><code># Exemple Python
+                <h3 style="font-size: 14px; margin-top: 25px; color: var(--muted);">Exemple d'appel depuis votre application externe :</h3>
+                <pre><code># Exemple Python dans votre application externe :
 import requests
-headers = {"X-API-Key": "VOTRE_CLE_API", "Content-Type": "application/json"}
-payload = {"session_id": "default", "to": "243979462270", "message": "Bonjour !"}
-response = requests.post("https://votre-app.onrender.com/api/messages/send", json=payload, headers=headers)
+
+URL = window.location.origin + "/api/messages/send"
+headers = {
+    "X-API-Key": "VOTRE_CLE_API",
+    "Content-Type": "application/json"
+}
+payload = {
+    "session_id": "default",
+    "to": "243979462270",
+    "message": "Bonjour depuis mon application !"
+}
+response = requests.post(URL, json=payload, headers=headers)
 print(response.json())</code></pre>
             </div>
 
@@ -246,6 +276,98 @@ print(response.json())</code></pre>
         <script>
             let statusPoller = null;
 
+            // --- Authentication Flow ---
+            function getAuthKey() {
+                return localStorage.getItem('pywa_auth_key') || '';
+            }
+
+            function setAuthKey(k) {
+                localStorage.setItem('pywa_auth_key', k);
+            }
+
+            function getAuthHeaders() {
+                const k = getAuthKey();
+                const h = {'Content-Type': 'application/json'};
+                if (k) h['X-API-Key'] = k;
+                return h;
+            }
+
+            async function checkLogin() {
+                const k = getAuthKey();
+                if (!k) {
+                    showLoginScreen();
+                    return;
+                }
+
+                try {
+                    const res = await fetch('/api/auth/verify', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({key: k})
+                    });
+                    if (res.ok) {
+                        showDashboard();
+                    } else {
+                        localStorage.removeItem('pywa_auth_key');
+                        showLoginScreen();
+                    }
+                } catch(e) {
+                    // Mode hors-ligne / erreur réseau
+                    showDashboard();
+                }
+            }
+
+            function showLoginScreen() {
+                document.getElementById('loginSection').style.display = 'block';
+                document.getElementById('dashboardSection').style.display = 'none';
+            }
+
+            function showDashboard() {
+                document.getElementById('loginSection').style.display = 'none';
+                document.getElementById('dashboardSection').style.display = 'block';
+                checkStatus();
+                loadMessages();
+                loadKeys();
+            }
+
+            async function doLogin() {
+                const k = document.getElementById('loginKeyInput').value.trim();
+                const errDiv = document.getElementById('loginError');
+                errDiv.style.display = 'none';
+
+                if (!k) {
+                    errDiv.innerText = 'Veuillez saisir votre clé ou mot de passe.';
+                    errDiv.style.display = 'block';
+                    return;
+                }
+
+                try {
+                    const res = await fetch('/api/auth/verify', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({key: k})
+                    });
+                    if (res.ok) {
+                        setAuthKey(k);
+                        showDashboard();
+                    } else {
+                        const data = await res.json();
+                        errDiv.innerText = data.detail || 'Clé API ou mot de passe invalide.';
+                        errDiv.style.display = 'block';
+                    }
+                } catch(e) {
+                    errDiv.innerText = 'Erreur de connexion au serveur.';
+                    errDiv.style.display = 'block';
+                }
+            }
+
+            function doLogout() {
+                localStorage.removeItem('pywa_auth_key');
+                if (statusPoller) clearInterval(statusPoller);
+                showLoginScreen();
+            }
+
+            // --- Session & WhatsApp Logic ---
             async function startSession() {
                 const id = document.getElementById('sessionId').value.trim() || 'default';
                 const container = document.getElementById('qrContainer');
@@ -254,7 +376,7 @@ print(response.json())</code></pre>
                 try {
                     await fetch('/api/sessions/start', {
                         method: 'POST',
-                        headers: {'Content-Type': 'application/json'},
+                        headers: getAuthHeaders(),
                         body: JSON.stringify({session_id: id, name: 'Principal'})
                     });
                 } catch(e) {
@@ -269,7 +391,7 @@ print(response.json())</code></pre>
             async function checkStatus() {
                 const id = document.getElementById('sessionId').value.trim() || 'default';
                 try {
-                    const res = await fetch(`/api/sessions/${id}/status`);
+                    const res = await fetch(`/api/sessions/${id}/status`, { headers: getAuthHeaders() });
                     if (!res.ok) return;
                     const data = await res.json();
                     const container = document.getElementById('qrContainer');
@@ -292,19 +414,16 @@ print(response.json())</code></pre>
                 const id = document.getElementById('sessionId').value.trim() || 'default';
                 const to = document.getElementById('targetPhone').value.trim();
                 const msg = document.getElementById('messageText').value.trim();
-                const apiKey = document.getElementById('authKeyInput').value.trim();
                 const resDiv = document.getElementById('sendResult');
 
                 if (!to || !msg) { alert('Veuillez remplir le numéro et le message'); return; }
 
                 resDiv.innerHTML = 'Envoi en cours...';
-                const headers = {'Content-Type': 'application/json'};
-                if (apiKey) headers['X-API-Key'] = apiKey;
 
                 try {
                     const res = await fetch('/api/messages/send', {
                         method: 'POST',
-                        headers: headers,
+                        headers: getAuthHeaders(),
                         body: JSON.stringify({session_id: id, to: to, message: msg})
                     });
                     const result = await res.json();
@@ -327,7 +446,7 @@ print(response.json())</code></pre>
 
                 const res = await fetch('/api/keys', {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
+                    headers: getAuthHeaders(),
                     body: JSON.stringify({name: name})
                 });
                 const data = await res.json();
@@ -348,7 +467,7 @@ print(response.json())</code></pre>
             }
 
             async function loadKeys() {
-                const res = await fetch('/api/keys');
+                const res = await fetch('/api/keys', { headers: getAuthHeaders() });
                 const container = document.getElementById('keysTableContainer');
                 if (!res.ok) {
                     container.innerHTML = '<span style="color:var(--muted)">Authentification requise pour lister les clés.</span>';
@@ -381,12 +500,13 @@ print(response.json())</code></pre>
 
             async function deleteKey(id) {
                 if (!confirm('Voulez-vous vraiment révoquer cette clé API ?')) return;
-                await fetch(`/api/keys/${id}`, { method: 'DELETE' });
+                await fetch(`/api/keys/${id}`, { method: 'DELETE', headers: getAuthHeaders() });
                 loadKeys();
             }
 
             async function loadMessages() {
-                const res = await fetch('/api/messages');
+                const res = await fetch('/api/messages', { headers: getAuthHeaders() });
+                if (!res.ok) return;
                 const list = await res.json();
                 const el = document.getElementById('messagesList');
                 if (!list || list.length === 0) {
@@ -396,10 +516,9 @@ print(response.json())</code></pre>
                 el.innerHTML = list.map(m => `<div>[${m.created_at.substring(11, 19)}] <b>${m.direction === 'OUT' ? 'Vers ' + m.to_number : 'De ' + m.from_number}:</b> ${m.content} <i>(${m.status})</i></div>`).join('');
             }
 
-            setInterval(loadMessages, 5000);
-            checkStatus();
-            loadMessages();
-            loadKeys();
+            // Démarrage initial : Vérification de la connexion
+            checkLogin();
+            setInterval(() => { if (getAuthKey()) loadMessages(); }, 5000);
         </script>
     </body>
     </html>
@@ -411,19 +530,26 @@ print(response.json())</code></pre>
 def health():
     return {"status": "ok", "service": "pywa-gateway", "database": "neon-postgres" if "postgres" in config.DATABASE_URL else "sqlite", "version": "1.0.0"}
 
+# Auth verification endpoint for login screen
+@app.post("/api/auth/verify")
+def verify_auth_endpoint(payload: dict):
+    key = payload.get("key", "").strip()
+    if validate_key(key):
+        return {"valid": True, "message": "Authentification réussie"}
+    raise HTTPException(status_code=401, detail="Clé API ou mot de passe invalide")
+
 # API Keys Endpoints
-# API Keys Endpoints (Accessibles depuis le Dashboard)
 @app.post("/api/keys", response_model=StandardResponse)
-def generate_key(req: ApiKeyCreateRequest):
+def generate_key(req: ApiKeyCreateRequest, authorized: bool = Depends(verify_api_key)):
     item = create_api_key(req.name)
     return StandardResponse(success=True, message=f"Clé API '{req.name}' créée avec succès", data=item)
 
 @app.get("/api/keys", response_model=List[ApiKeyItem])
-def get_all_keys():
+def get_all_keys(authorized: bool = Depends(verify_api_key)):
     return list_api_keys()
 
 @app.delete("/api/keys/{key_id}", response_model=StandardResponse)
-def remove_key(key_id: int):
+def remove_key(key_id: int, authorized: bool = Depends(verify_api_key)):
     deleted = revoke_api_key(key_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Clé API non trouvée")
@@ -431,7 +557,7 @@ def remove_key(key_id: int):
 
 # Sessions Endpoints
 @app.post("/api/sessions/start", response_model=StandardResponse)
-async def start_session(req: StartSessionRequest, background_tasks: BackgroundTasks):
+async def start_session(req: StartSessionRequest, background_tasks: BackgroundTasks, authorized: bool = Depends(verify_api_key)):
     session = await session_mgr.start_session(session_id=req.session_id, name=req.name or "WhatsApp")
     return StandardResponse(
         success=True,
@@ -440,11 +566,11 @@ async def start_session(req: StartSessionRequest, background_tasks: BackgroundTa
     )
 
 @app.get("/api/sessions", response_model=List[SessionResponse])
-def get_all_sessions():
+def get_all_sessions(authorized: bool = Depends(verify_api_key)):
     return session_mgr.list_sessions()
 
 @app.get("/api/sessions/{session_id}/status")
-def get_session_status(session_id: str):
+def get_session_status(session_id: str, authorized: bool = Depends(verify_api_key)):
     sess = session_mgr.get_session(session_id)
     db_sess = get_session(session_id)
     if not db_sess and not sess:
@@ -465,7 +591,7 @@ def get_session_status(session_id: str):
     }
 
 @app.get("/api/sessions/{session_id}/qr", response_model=QRCodeResponse)
-def get_session_qr(session_id: str):
+def get_session_qr(session_id: str, authorized: bool = Depends(verify_api_key)):
     sess = session_mgr.get_session(session_id)
     db_sess = get_session(session_id)
     if not sess and not db_sess:

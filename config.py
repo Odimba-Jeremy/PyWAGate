@@ -6,7 +6,7 @@ BASE_DIR = Path(__file__).resolve().parent
 
 # Auto-load .env file if present
 def _load_env():
-    for path in [BASE_DIR.parent / ".env", BASE_DIR / ".env"]:
+    for path in [BASE_DIR / ".env"]:
         if path.exists():
             try:
                 for line in path.read_text(encoding="utf-8").splitlines():
@@ -37,6 +37,7 @@ DEBUG = os.getenv("OPENWA_DEBUG", "true").lower() in ("true", "1", "yes")
 
 # Security
 API_KEY = os.getenv("OPENWA_API_KEY", "")
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", os.getenv("OPENWA_API_KEY", "admin123"))
 WEBHOOK_SECRET = os.getenv("OPENWA_WEBHOOK_SECRET", "openwa-secret-key")
 
 # Sessions directory for WhatsApp credentials
