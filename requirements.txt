@@ -5,4 +5,3 @@ httpx
 segno
 neonize
 psycopg
-Python
