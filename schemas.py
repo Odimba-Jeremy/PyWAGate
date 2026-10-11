@@ -69,3 +69,21 @@ class ApiKeyItem(BaseModel):
     key: str
     active: int
     created_at: str
+
+class RegisterRequest(BaseModel):
+    username: str = Field(..., min_length=3, description="Nom d'utilisateur")
+    password: str = Field(..., min_length=4, description="Mot de passe")
+    email: Optional[str] = Field(None, description="Adresse email optionnelle")
+
+class LoginRequest(BaseModel):
+    username: str = Field(..., description="Nom d'utilisateur ou Email ou Clé API")
+    password: Optional[str] = Field("", description="Mot de passe")
+
+class RecoveryRequest(BaseModel):
+    identifier: str = Field(..., description="Nom d'utilisateur ou Email")
+    recovery_key: str = Field(..., description="Clé de récupération reçue à l'inscription (REC-XXXX-...)")
+    new_password: str = Field(..., min_length=4, description="Nouveau mot de passe")
+
+class ToggleRegistrationRequest(BaseModel):
+    allow: bool = Field(..., description="True pour autoriser les inscriptions, False pour les fermer")
+

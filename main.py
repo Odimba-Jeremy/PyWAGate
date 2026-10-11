@@ -28,13 +28,16 @@ try:
     from .database import (
         init_db, list_sessions, get_session, delete_session,
         list_messages, save_webhook, list_webhooks, delete_webhook, validate_key,
-        create_api_key, list_api_keys, revoke_api_key
+        create_api_key, list_api_keys, revoke_api_key,
+        create_user, authenticate_user, recover_password, is_registration_allowed,
+        toggle_registration, count_users, get_setting, set_setting
     )
     from .schemas import (
         StandardResponse, StartSessionRequest, SessionResponse,
         QRCodeResponse, SendTextMessageRequest, MessageItem,
         WebhookCreateRequest, WebhookResponse,
-        ApiKeyCreateRequest, ApiKeyItem
+        ApiKeyCreateRequest, ApiKeyItem,
+        RegisterRequest, LoginRequest, RecoveryRequest, ToggleRegistrationRequest
     )
     from .whatsapp import SessionManager
 except ImportError:
@@ -42,13 +45,16 @@ except ImportError:
     from database import (
         init_db, list_sessions, get_session, delete_session,
         list_messages, save_webhook, list_webhooks, delete_webhook, validate_key,
-        create_api_key, list_api_keys, revoke_api_key
+        create_api_key, list_api_keys, revoke_api_key,
+        create_user, authenticate_user, recover_password, is_registration_allowed,
+        toggle_registration, count_users, get_setting, set_setting
     )
     from schemas import (
         StandardResponse, StartSessionRequest, SessionResponse,
         QRCodeResponse, SendTextMessageRequest, MessageItem,
         WebhookCreateRequest, WebhookResponse,
-        ApiKeyCreateRequest, ApiKeyItem
+        ApiKeyCreateRequest, ApiKeyItem,
+        RegisterRequest, LoginRequest, RecoveryRequest, ToggleRegistrationRequest
     )
     from whatsapp import SessionManager
 
@@ -88,15 +94,15 @@ session_mgr = SessionManager(on_event=on_session_event)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
-    logger.info("OpenWA base de données initialisée.")
+    logger.info("PyWAGate base de données initialisée.")
     yield
     for sess in list(session_mgr.sessions.values()):
         await sess.stop()
-    logger.info("OpenWA arrêté.")
+    logger.info("PyWAGate arrêté.")
 
 app = FastAPI(
     title="PyWAGate - WhatsApp API Gateway",
-    description="Passerelle API WhatsApp sécurisée en Python avec écran de connexion, gestionnaire de clés API et webhooks.",
+    description="Passerelle WhatsApp en Python avec inscription, récupération de compte et clés API.",
     version="1.0.0",
     lifespan=lifespan
 )
@@ -121,7 +127,7 @@ def verify_api_key(
         else:
             key = authorization.strip()
 
-    if not config.API_KEY and not config.ADMIN_PASSWORD and len(list_api_keys()) == 0:
+    if not config.API_KEY and not config.ADMIN_PASSWORD and len(list_api_keys()) == 0 and count_users() == 0:
         return True
 
     if validate_key(key):
@@ -129,10 +135,10 @@ def verify_api_key(
 
     raise HTTPException(
         status_code=401,
-        detail="Clé API invalide ou manquante. Ajoutez l'en-tête 'X-API-Key: votre_clé' ou 'Authorization: Bearer votre_clé'."
+        detail="Clé API ou session invalide. Ajoutez l'en-tête 'X-API-Key: votre_clé'."
     )
 
-# --- Interactive Web Dashboard with Login Screen ---
+# --- Interactive Web Dashboard ---
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def dashboard():
     return """
@@ -152,12 +158,16 @@ def dashboard():
                 --muted: #8696a0;
                 --border: #2a3942;
                 --code-bg: #111b21;
+                --danger: #ff5252;
+                --warning: #ffb703;
             }
             body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
             .container { max-width: 1050px; margin: 0 auto; }
             header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 15px; margin-bottom: 25px; flex-wrap: wrap; gap: 10px; }
             h1 { margin: 0; color: var(--primary); font-size: 24px; display: flex; align-items: center; gap: 10px; }
             .badge { background: #233138; padding: 4px 10px; border-radius: 12px; font-size: 12px; color: var(--primary); border: 1px solid var(--primary); }
+            .badge-danger { color: var(--danger); border-color: var(--danger); background: #331f24; }
+            .badge-warning { color: var(--warning); border-color: var(--warning); background: #332b1f; }
             .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
             @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
             .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 20px; }
@@ -165,54 +175,122 @@ def dashboard():
             input, textarea, button, select { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 6px; border: 1px solid var(--border); background: #111b21; color: #fff; margin-bottom: 10px; font-size: 14px; }
             button { background: var(--primary); color: #000; font-weight: 600; cursor: pointer; border: none; transition: 0.2s; }
             button:hover { background: #1ebd5b; }
-            button.danger { background: #ff5252; color: #fff; }
+            button.danger { background: var(--danger); color: #fff; }
             button.danger:hover { background: #e04848; }
             button.outline { background: transparent; color: var(--muted); border: 1px solid var(--border); }
             button.outline:hover { background: #111b21; color: #fff; }
+            button:disabled { opacity: 0.4; cursor: not-allowed; }
             .qr-box { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 220px; background: #111b21; border-radius: 8px; border: 1px dashed var(--border); }
             .logs { max-height: 220px; overflow-y: auto; background: #111b21; padding: 10px; font-family: monospace; font-size: 12px; border-radius: 6px; color: #aebac1; }
             .nav-links a { color: var(--primary); text-decoration: none; margin-left: 15px; font-size: 14px; }
-            .key-pill { background: #111b21; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--primary); font-family: monospace; color: var(--primary); display: flex; justify-content: space-between; align-items: center; word-break: break-all; margin-top: 10px; }
-            .copy-btn { width: auto; padding: 4px 10px; font-size: 12px; margin: 0 0 0 10px; }
+            .key-pill { background: #111b21; padding: 10px 14px; border-radius: 6px; border: 1px solid var(--primary); font-family: monospace; color: var(--primary); display: flex; justify-content: space-between; align-items: center; word-break: break-all; margin-top: 10px; }
+            .copy-btn { width: auto; padding: 5px 12px; font-size: 12px; margin: 0 0 0 10px; }
             pre { background: #111b21; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 12px; color: #58a6ff; }
             table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
             th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
             th { color: var(--muted); }
 
-            /* Login Screen Styles */
-            #loginSection { max-width: 420px; margin: 80px auto; }
-            .login-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); text-align: center; }
-            .login-icon { font-size: 42px; margin-bottom: 10px; }
+            /* Auth Screen Tabs & Cards */
+            #authSection { max-width: 440px; margin: 60px auto; }
+            .auth-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+            .auth-tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+            .auth-tab { flex: 1; text-align: center; padding: 10px; cursor: pointer; color: var(--muted); font-size: 14px; font-weight: 500; border-bottom: 2px solid transparent; }
+            .auth-tab.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+            .auth-link { color: var(--primary); cursor: pointer; text-decoration: underline; font-size: 13px; }
+            .banner { padding: 10px; border-radius: 6px; font-size: 13px; margin-bottom: 15px; text-align: center; }
+            .banner-error { background: #331f24; color: var(--danger); border: 1px solid var(--danger); }
+            .banner-success { background: #1a3326; color: var(--primary); border: 1px solid var(--primary); }
+            .banner-warning { background: #332b1f; color: var(--warning); border: 1px solid var(--warning); }
         </style>
     </head>
     <body>
-        <!-- 1. Login Screen (Affiché si non connecté) -->
-        <div id="loginSection" style="display: none;">
-            <div class="login-card">
-                <div class="login-icon">🔐</div>
-                <h2 style="border: none; margin-bottom: 5px; color: var(--primary);">PyWAGate</h2>
-                <p style="color: var(--muted); font-size: 13px; margin-bottom: 25px;">
-                    Entrez votre clé API administrateur ou mot de passe maître pour accéder au tableau de bord.
-                </p>
-                <input type="password" id="loginKeyInput" placeholder="Clé API ou mot de passe..." onkeypress="if(event.key === 'Enter') doLogin()">
-                <button onclick="doLogin()" style="margin-top: 5px; padding: 12px;">Se connecter au Dashboard</button>
-                <div id="loginError" style="margin-top: 12px; font-size: 13px; color: #ff5252; display: none;"></div>
+        <!-- 1. Authentication Portal (Connexion / Inscription / Récupération) -->
+        <div id="authSection" style="display: none;">
+            <div class="auth-card">
+                <div style="text-align: center; margin-bottom: 15px;">
+                    <span style="font-size: 38px;">⚡</span>
+                    <h2 style="border: none; margin: 5px 0; color: var(--primary);">PyWAGate</h2>
+                    <p style="color: var(--muted); font-size: 13px; margin: 0;">Passerelle API WhatsApp & Messagerie</p>
+                </div>
+
+                <div class="auth-tabs">
+                    <div class="auth-tab active" id="tabLogin" onclick="switchAuthTab('login')">Connexion</div>
+                    <div class="auth-tab" id="tabRegister" onclick="switchAuthTab('register')">Créer un compte</div>
+                    <div class="auth-tab" id="tabRecover" onclick="switchAuthTab('recover')">Récupération</div>
+                </div>
+
+                <div id="authAlert" style="display: none;"></div>
+
+                <!-- Formulaire 1: Connexion -->
+                <div id="formLogin">
+                    <input type="text" id="loginUsername" placeholder="Nom d'utilisateur ou Clé API">
+                    <input type="password" id="loginPassword" placeholder="Mot de passe (optionnel si clé)" onkeypress="if(event.key==='Enter') submitLogin()">
+                    <button onclick="submitLogin()" style="padding: 12px;">Se connecter</button>
+                    <div style="display: flex; justify-content: space-between; margin-top: 15px; font-size: 13px;">
+                        <span class="auth-link" onclick="switchAuthTab('recover')">Mot de passe oublié ?</span>
+                        <span class="auth-link" onclick="switchAuthTab('register')">Créer un compte →</span>
+                    </div>
+                </div>
+
+                <!-- Formulaire 2: Création de compte -->
+                <div id="formRegister" style="display: none;">
+                    <div id="regClosedNotice" class="banner banner-warning" style="display: none;">
+                        🔒 Les nouvelles inscriptions sont actuellement fermées par l'administrateur.
+                    </div>
+                    <input type="text" id="regUsername" placeholder="Nom d'utilisateur (min 3 caractères)">
+                    <input type="email" id="regEmail" placeholder="Adresse email (optionnel)">
+                    <input type="password" id="regPassword" placeholder="Mot de passe (min 4 caractères)" onkeypress="if(event.key==='Enter') submitRegister()">
+                    <button id="btnRegister" onclick="submitRegister()" style="padding: 12px;">Créer mon compte administrateur</button>
+                    <div style="text-align: center; margin-top: 15px; font-size: 13px;">
+                        <span class="auth-link" onclick="switchAuthTab('login')">← Déjà un compte ? Se connecter</span>
+                    </div>
+                </div>
+
+                <!-- Formulaire 3: Récupération de compte -->
+                <div id="formRecover" style="display: none;">
+                    <p style="font-size: 12px; color: var(--muted); margin-top: 0;">
+                        Utilisez la <b>Clé de Récupération (REC-XXXX-...)</b> reçue lors de votre inscription pour réinitialiser votre accès.
+                    </p>
+                    <input type="text" id="recIdentifier" placeholder="Nom d'utilisateur ou Email">
+                    <input type="text" id="recKey" placeholder="Clé de récupération (ex: REC-A1B2-C3D4-...)">
+                    <input type="password" id="recNewPassword" placeholder="Nouveau mot de passe" onkeypress="if(event.key==='Enter') submitRecovery()">
+                    <button onclick="submitRecovery()" style="padding: 12px;">Réinitialiser mon mot de passe</button>
+                    <div style="text-align: center; margin-top: 15px; font-size: 13px;">
+                        <span class="auth-link" onclick="switchAuthTab('login')">← Retour à la connexion</span>
+                    </div>
+                </div>
             </div>
         </div>
 
-        <!-- 2. Dashboard Principal (Affiché une fois connecté) -->
+        <!-- 2. Modal Succès Création Compte (Affichage Clé de Récupération) -->
+        <div id="recoveryModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 999; display: none; align-items: center; justify-content: center; padding: 20px;">
+            <div class="card" style="max-width: 500px; width: 100%; text-align: center; border-color: var(--primary);">
+                <span style="font-size: 40px;">🎉</span>
+                <h2 style="border: none; color: var(--primary); margin: 10px 0;">Compte créé avec succès !</h2>
+                <p style="font-size: 13px; color: #fff;">
+                    Voici votre <b>Clé de Récupération Unique</b>. Conservez-la précieusement ! Elle est indispensable pour réinitialiser votre mot de passe si vous l'oubliez :
+                </p>
+                <div class="key-pill" id="modalRecoveryKeyDisplay">
+                    <span id="modalRecoveryKeyText" style="font-weight: bold; font-size: 15px;">REC-XXXX</span>
+                    <button class="copy-btn" onclick="copyRecoveryKey()">Copier</button>
+                </div>
+                <button onclick="closeRecoveryModalAndEnter()" style="margin-top: 20px; padding: 12px;">J'ai bien noté ma clé → Accéder au Dashboard</button>
+            </div>
+        </div>
+
+        <!-- 3. Dashboard Principal (Une fois connecté) -->
         <div id="dashboardSection" class="container" style="display: none;">
             <header>
                 <h1>PyWAGate <span>⚡ WhatsApp Gateway</span></h1>
                 <div style="display: flex; align-items: center; gap: 10px;">
-                    <span class="badge">🔒 Connecté & Sécurisé</span>
-                    <span class="nav-links"><a href="/docs" target="_blank">Docs Swagger →</a></span>
+                    <span class="badge" id="userBadge">Connecté</span>
+                    <span class="nav-links"><a href="/docs" target="_blank">Swagger Docs →</a></span>
                     <button class="outline" style="width: auto; padding: 4px 10px; font-size: 12px; margin: 0 0 0 10px;" onclick="doLogout()">Déconnexion 🚪</button>
                 </div>
             </header>
 
             <div class="grid">
-                <!-- Session & QR Code -->
+                <!-- Session WhatsApp & QR Code -->
                 <div class="card">
                     <h2>1. Session WhatsApp & QR Code</h2>
                     <input type="text" id="sessionId" value="default" placeholder="ID de session">
@@ -248,7 +326,7 @@ def dashboard():
                 <h3 style="font-size: 14px; margin-top: 20px; color: var(--muted);">Clés API actives :</h3>
                 <div id="keysTableContainer">Chargement des clés...</div>
 
-                <h3 style="font-size: 14px; margin-top: 25px; color: var(--muted);">Exemple d'appel depuis votre application externe :</h3>
+                <h3 style="font-size: 14px; margin-top: 25px; color: var(--muted);">Exemple d'intégration dans vos applications externes :</h3>
                 <pre><code># Exemple Python dans votre application externe :
 import requests
 
@@ -266,25 +344,38 @@ response = requests.post(URL, json=payload, headers=headers)
 print(response.json())</code></pre>
             </div>
 
+            <!-- Paramètres de Sécurité & Toggle Inscriptions -->
+            <div class="card">
+                <h2>4. ⚙️ Contrôle des Inscriptions & Sécurité</h2>
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+                    <div>
+                        <div style="font-weight: 600; font-size: 15px;">Autoriser les nouvelles inscriptions</div>
+                        <div style="font-size: 13px; color: var(--muted); margin-top: 4px;">
+                            Désactivez cette option pour empêcher toute autre personne de créer un compte sur votre passerelle.
+                        </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span id="regStatusBadge" class="badge">Actif</span>
+                        <button id="btnToggleReg" style="width: auto; padding: 8px 16px;" onclick="toggleRegistrationState()">
+                            Désactiver les inscriptions
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <!-- Messages Log -->
             <div class="card">
-                <h2>4. Historique des messages</h2>
+                <h2>5. Historique des messages</h2>
                 <div class="logs" id="messagesList">Chargement des messages...</div>
             </div>
         </div>
 
         <script>
             let statusPoller = null;
+            let currentRegAllowed = true;
 
-            // --- Authentication Flow ---
-            function getAuthKey() {
-                return localStorage.getItem('pywa_auth_key') || '';
-            }
-
-            function setAuthKey(k) {
-                localStorage.setItem('pywa_auth_key', k);
-            }
-
+            function getAuthKey() { return localStorage.getItem('pywa_auth_key') || ''; }
+            function setAuthKey(k) { localStorage.setItem('pywa_auth_key', k); }
             function getAuthHeaders() {
                 const k = getAuthKey();
                 const h = {'Content-Type': 'application/json'};
@@ -292,10 +383,149 @@ print(response.json())</code></pre>
                 return h;
             }
 
+            function showAlert(msg, type='error') {
+                const el = document.getElementById('authAlert');
+                el.className = 'banner banner-' + (type === 'error' ? 'error' : (type === 'success' ? 'success' : 'warning'));
+                el.innerText = msg;
+                el.style.display = 'block';
+            }
+
+            function hideAlert() {
+                document.getElementById('authAlert').style.display = 'none';
+            }
+
+            function switchAuthTab(tab) {
+                hideAlert();
+                document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
+                document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
+                document.getElementById('tabRecover').classList.toggle('active', tab === 'recover');
+
+                document.getElementById('formLogin').style.display = tab === 'login' ? 'block' : 'none';
+                document.getElementById('formRegister').style.display = tab === 'register' ? 'block' : 'none';
+                document.getElementById('formRecover').style.display = tab === 'recover' ? 'block' : 'none';
+
+                if (tab === 'register') {
+                    checkRegistrationStatus();
+                }
+            }
+
+            async function checkRegistrationStatus() {
+                try {
+                    const res = await fetch('/api/auth/status');
+                    if (res.ok) {
+                        const data = await res.json();
+                        currentRegAllowed = data.registration_allowed;
+                        const notice = document.getElementById('regClosedNotice');
+                        const btn = document.getElementById('btnRegister');
+                        if (!currentRegAllowed) {
+                            notice.style.display = 'block';
+                            btn.disabled = true;
+                            btn.innerText = 'Inscriptions fermées';
+                        } else {
+                            notice.style.display = 'none';
+                            btn.disabled = false;
+                            btn.innerText = 'Créer mon compte administrateur';
+                        }
+                    }
+                } catch(e) {}
+            }
+
+            async function submitLogin() {
+                hideAlert();
+                const u = document.getElementById('loginUsername').value.trim();
+                const p = document.getElementById('loginPassword').value.trim();
+                if (!u) { showAlert('Veuillez renseigner un nom d utilisateur ou une clé.'); return; }
+
+                try {
+                    const res = await fetch('/api/auth/login', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({username: u, password: p})
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        setAuthKey(data.data.token);
+                        localStorage.setItem('pywa_user', data.data.username);
+                        showDashboard();
+                    } else {
+                        showAlert(data.detail || data.message || 'Identifiants invalides');
+                    }
+                } catch(e) {
+                    showAlert('Erreur de connexion au serveur');
+                }
+            }
+
+            async function submitRegister() {
+                hideAlert();
+                const u = document.getElementById('regUsername').value.trim();
+                const e = document.getElementById('regEmail').value.trim();
+                const p = document.getElementById('regPassword').value.trim();
+
+                if (!u || u.length < 3) { showAlert('Nom d utilisateur requis (min 3 caractères)'); return; }
+                if (!p || p.length < 4) { showAlert('Mot de passe requis (min 4 caractères)'); return; }
+
+                try {
+                    const res = await fetch('/api/auth/register', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({username: u, email: e, password: p})
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        setAuthKey(data.data.token);
+                        localStorage.setItem('pywa_user', data.data.username);
+                        // Afficher le modal avec la clé de récupération
+                        document.getElementById('modalRecoveryKeyText').innerText = data.data.recovery_key;
+                        document.getElementById('recoveryModal').style.display = 'flex';
+                    } else {
+                        showAlert(data.detail || data.message || 'Erreur lors de l inscription');
+                    }
+                } catch(err) {
+                    showAlert('Erreur lors de la création du compte');
+                }
+            }
+
+            function copyRecoveryKey() {
+                const k = document.getElementById('modalRecoveryKeyText').innerText;
+                navigator.clipboard.writeText(k);
+                alert('Clé de récupération copiée dans le presse-papier ! Conservez-la en lieu sûr.');
+            }
+
+            function closeRecoveryModalAndEnter() {
+                document.getElementById('recoveryModal').style.display = 'none';
+                showDashboard();
+            }
+
+            async function submitRecovery() {
+                hideAlert();
+                const id = document.getElementById('recIdentifier').value.trim();
+                const key = document.getElementById('recKey').value.trim();
+                const newP = document.getElementById('recNewPassword').value.trim();
+
+                if (!id || !key || !newP) { showAlert('Tous les champs sont requis pour la récupération.'); return; }
+
+                try {
+                    const res = await fetch('/api/auth/recover', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({identifier: id, recovery_key: key, new_password: newP})
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        showAlert('Mot de passe réinitialisé ! Vous pouvez vous connecter.', 'success');
+                        setTimeout(() => switchAuthTab('login'), 1500);
+                    } else {
+                        showAlert(data.detail || data.message || 'Clé de récupération invalide');
+                    }
+                } catch(e) {
+                    showAlert('Erreur de réinitialisation');
+                }
+            }
+
             async function checkLogin() {
                 const k = getAuthKey();
                 if (!k) {
-                    showLoginScreen();
+                    showAuthScreen();
                     return;
                 }
 
@@ -309,65 +539,85 @@ print(response.json())</code></pre>
                         showDashboard();
                     } else {
                         localStorage.removeItem('pywa_auth_key');
-                        showLoginScreen();
+                        showAuthScreen();
                     }
                 } catch(e) {
-                    // Mode hors-ligne / erreur réseau
                     showDashboard();
                 }
             }
 
-            function showLoginScreen() {
-                document.getElementById('loginSection').style.display = 'block';
+            function showAuthScreen() {
+                document.getElementById('authSection').style.display = 'block';
                 document.getElementById('dashboardSection').style.display = 'none';
+                switchAuthTab('login');
             }
 
             function showDashboard() {
-                document.getElementById('loginSection').style.display = 'none';
+                document.getElementById('authSection').style.display = 'none';
                 document.getElementById('dashboardSection').style.display = 'block';
+                const user = localStorage.getItem('pywa_user') || 'Admin';
+                document.getElementById('userBadge').innerText = '👤 ' + user;
                 checkStatus();
                 loadMessages();
                 loadKeys();
-            }
-
-            async function doLogin() {
-                const k = document.getElementById('loginKeyInput').value.trim();
-                const errDiv = document.getElementById('loginError');
-                errDiv.style.display = 'none';
-
-                if (!k) {
-                    errDiv.innerText = 'Veuillez saisir votre clé ou mot de passe.';
-                    errDiv.style.display = 'block';
-                    return;
-                }
-
-                try {
-                    const res = await fetch('/api/auth/verify', {
-                        method: 'POST',
-                        headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({key: k})
-                    });
-                    if (res.ok) {
-                        setAuthKey(k);
-                        showDashboard();
-                    } else {
-                        const data = await res.json();
-                        errDiv.innerText = data.detail || 'Clé API ou mot de passe invalide.';
-                        errDiv.style.display = 'block';
-                    }
-                } catch(e) {
-                    errDiv.innerText = 'Erreur de connexion au serveur.';
-                    errDiv.style.display = 'block';
-                }
+                fetchSettings();
             }
 
             function doLogout() {
                 localStorage.removeItem('pywa_auth_key');
+                localStorage.removeItem('pywa_user');
                 if (statusPoller) clearInterval(statusPoller);
-                showLoginScreen();
+                showAuthScreen();
             }
 
-            // --- Session & WhatsApp Logic ---
+            async function fetchSettings() {
+                try {
+                    const res = await fetch('/api/auth/status');
+                    if (res.ok) {
+                        const data = await res.json();
+                        currentRegAllowed = data.registration_allowed;
+                        updateSettingsUI();
+                    }
+                } catch(e) {}
+            }
+
+            function updateSettingsUI() {
+                const badge = document.getElementById('regStatusBadge');
+                const btn = document.getElementById('btnToggleReg');
+                if (currentRegAllowed) {
+                    badge.className = 'badge';
+                    badge.innerText = 'Inscriptions Ouvertes';
+                    btn.className = 'danger';
+                    btn.innerText = 'Désactiver les inscriptions';
+                } else {
+                    badge.className = 'badge badge-danger';
+                    badge.innerText = 'Inscriptions Fermées';
+                    btn.className = '';
+                    btn.innerText = 'Activer les inscriptions';
+                }
+            }
+
+            async function toggleRegistrationState() {
+                const newState = !currentRegAllowed;
+                try {
+                    const res = await fetch('/api/settings/toggle-registration', {
+                        method: 'POST',
+                        headers: getAuthHeaders(),
+                        body: JSON.stringify({allow: newState})
+                    });
+                    if (res.ok) {
+                        currentRegAllowed = newState;
+                        updateSettingsUI();
+                        alert(newState ? 'Inscriptions désormais autorisées.' : 'Inscriptions désormais fermées aux nouveaux utilisateurs.');
+                    } else {
+                        alert('Erreur lors du changement du paramètre');
+                    }
+                } catch(e) {
+                    alert('Erreur réseau');
+                }
+            }
+
+            // --- WhatsApp & Messages Logic ---
             async function startSession() {
                 const id = document.getElementById('sessionId').value.trim() || 'default';
                 const container = document.getElementById('qrContainer');
@@ -379,9 +629,7 @@ print(response.json())</code></pre>
                         headers: getAuthHeaders(),
                         body: JSON.stringify({session_id: id, name: 'Principal'})
                     });
-                } catch(e) {
-                    console.error(e);
-                }
+                } catch(e) {}
                 
                 if (statusPoller) clearInterval(statusPoller);
                 checkStatus();
@@ -404,9 +652,7 @@ print(response.json())</code></pre>
                     } else if (data.status === 'INITIALIZING') {
                         container.innerHTML = '<span style="color:var(--muted)">⏳ Récupération du QR code WhatsApp...</span>';
                     }
-                } catch(e) {
-                    console.error(e);
-                }
+                } catch(e) {}
                 loadMessages();
             }
 
@@ -516,7 +762,6 @@ print(response.json())</code></pre>
                 el.innerHTML = list.map(m => `<div>[${m.created_at.substring(11, 19)}] <b>${m.direction === 'OUT' ? 'Vers ' + m.to_number : 'De ' + m.from_number}:</b> ${m.content} <i>(${m.status})</i></div>`).join('');
             }
 
-            // Démarrage initial : Vérification de la connexion
             checkLogin();
             setInterval(() => { if (getAuthKey()) loadMessages(); }, 5000);
         </script>
@@ -530,13 +775,77 @@ print(response.json())</code></pre>
 def health():
     return {"status": "ok", "service": "pywa-gateway", "database": "neon-postgres" if "postgres" in config.DATABASE_URL else "sqlite", "version": "1.0.0"}
 
-# Auth verification endpoint for login screen
+# Auth verification & Account Management Endpoints
+@app.get("/api/auth/status")
+def auth_status():
+    return {
+        "registration_allowed": is_registration_allowed(),
+        "has_users": count_users() > 0
+    }
+
+@app.post("/api/auth/register", response_model=StandardResponse)
+def register_endpoint(req: RegisterRequest):
+    # Si des utilisateurs existent déjà et que l'inscription est désactivée, interdire
+    if count_users() > 0 and not is_registration_allowed():
+        raise HTTPException(status_code=403, detail="Les inscriptions sont actuellement fermées par l'administrateur.")
+    
+    try:
+        user = create_user(req.username, req.password, req.email or "")
+        return StandardResponse(
+            success=True,
+            message="Compte créé avec succès",
+            data={
+                "username": user["username"],
+                "recovery_key": user["recovery_key"],
+                "token": user["recovery_key"]
+            }
+        )
+    except Exception as e:
+        logger.error(f"Erreur d'inscription: {e}")
+        raise HTTPException(status_code=400, detail="Ce nom d'utilisateur ou email est déjà utilisé.")
+
+@app.post("/api/auth/login", response_model=StandardResponse)
+def login_endpoint(req: LoginRequest):
+    # 1. Vérification par compte utilisateur (username + mot de passe)
+    if req.password:
+        user = authenticate_user(req.username, req.password)
+        if user:
+            return StandardResponse(
+                success=True,
+                message="Connexion réussie",
+                data={"username": user["username"], "token": user.get("recovery_key") or req.username}
+            )
+
+    # 2. Vérification par Clé API maître ou mot de passe maître
+    if validate_key(req.username) or (req.password and validate_key(req.password)):
+        token = req.username if validate_key(req.username) else req.password
+        return StandardResponse(
+            success=True,
+            message="Connexion maître réussie",
+            data={"username": "Admin", "token": token}
+        )
+
+    raise HTTPException(status_code=401, detail="Identifiants ou mot de passe invalides.")
+
+@app.post("/api/auth/recover", response_model=StandardResponse)
+def recover_endpoint(req: RecoveryRequest):
+    success = recover_password(req.identifier, req.recovery_key, req.new_password)
+    if not success:
+        raise HTTPException(status_code=400, detail="Identifiant ou clé de récupération invalide.")
+    return StandardResponse(success=True, message="Mot de passe réinitialisé avec succès.")
+
 @app.post("/api/auth/verify")
 def verify_auth_endpoint(payload: dict):
     key = payload.get("key", "").strip()
     if validate_key(key):
         return {"valid": True, "message": "Authentification réussie"}
-    raise HTTPException(status_code=401, detail="Clé API ou mot de passe invalide")
+    raise HTTPException(status_code=401, detail="Clé API ou session invalide.")
+
+# Settings Endpoints
+@app.post("/api/settings/toggle-registration")
+def toggle_reg_endpoint(req: ToggleRegistrationRequest, authorized: bool = Depends(verify_api_key)):
+    toggle_registration(req.allow)
+    return {"success": True, "registration_allowed": req.allow}
 
 # API Keys Endpoints
 @app.post("/api/keys", response_model=StandardResponse)

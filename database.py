@@ -66,8 +66,25 @@ def _init_tables(conn):
                 created_at VARCHAR(100) NOT NULL
             )
         """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id SERIAL PRIMARY KEY,
+                username VARCHAR(100) UNIQUE NOT NULL,
+                email VARCHAR(255),
+                password_hash VARCHAR(255) NOT NULL,
+                recovery_key VARCHAR(255) NOT NULL,
+                role VARCHAR(50) DEFAULT 'admin',
+                created_at VARCHAR(100) NOT NULL
+            )
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS settings (
+                key VARCHAR(100) PRIMARY KEY,
+                value VARCHAR(255) NOT NULL
+            )
+        """)
     else:
-        logger.info("Initialisation du schÃ©ma SQLite...")
+        logger.info("Initialisation du schéma SQLite...")
         import sqlite3
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS sessions (
@@ -110,6 +127,23 @@ def _init_tables(conn):
                 key TEXT UNIQUE NOT NULL,
                 active INTEGER NOT NULL DEFAULT 1,
                 created_at TEXT NOT NULL
+            )
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT UNIQUE NOT NULL,
+                email TEXT,
+                password_hash TEXT NOT NULL,
+                recovery_key TEXT NOT NULL,
+                role TEXT DEFAULT 'admin',
+                created_at TEXT NOT NULL
+            )
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
             )
         """)
     conn.commit()
@@ -293,5 +327,134 @@ def validate_key(api_key: str) -> bool:
     with get_db() as conn:
         cur = conn.execute(sql, (api_key,))
         row = cur.fetchone()
-        return row is not None
+        if row is not None:
+            return True
+        # Check recovery key match
+        cur2 = conn.execute(_format_sql("SELECT id FROM users WHERE UPPER(recovery_key) = ?"), (api_key.upper(),))
+        if cur2.fetchone() is not None:
+            return True
+        return False
+
+# --- User Management & Settings Operations ---
+
+import hashlib
+import secrets
+
+def hash_password(password: str, salt: Optional[str] = None) -> str:
+    if not salt:
+        salt = secrets.token_hex(16)
+    key = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt.encode('utf-8'), 100000)
+    return f"{salt}${key.hex()}"
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        salt, key_hex = stored_hash.split('$', 1)
+        check = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt.encode('utf-8'), 100000)
+        return check.hex() == key_hex
+    except Exception:
+        return False
+
+def generate_recovery_key() -> str:
+    p1 = secrets.token_hex(2).upper()
+    p2 = secrets.token_hex(2).upper()
+    p3 = secrets.token_hex(2).upper()
+    p4 = secrets.token_hex(2).upper()
+    return f"REC-{p1}-{p2}-{p3}-{p4}"
+
+def get_setting(key: str, default: str = "") -> str:
+    sql = _format_sql("SELECT value FROM settings WHERE key = ?")
+    with get_db() as conn:
+        cur = conn.execute(sql, (key,))
+        row = cur.fetchone()
+        if not row:
+            return default
+        return row["value"] if isinstance(row, dict) else row[0]
+
+def set_setting(key: str, value: str) -> None:
+    with get_db() as conn:
+        if USE_POSTGRES:
+            sql = "INSERT INTO settings (key, value) VALUES (%s, %s) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
+            conn.execute(sql, (key, str(value)))
+        else:
+            sql = "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)"
+            conn.execute(sql, (key, str(value)))
+
+def is_registration_allowed() -> bool:
+    val = get_setting("allow_registration", "true").lower()
+    return val in ("true", "1", "yes")
+
+def toggle_registration(allow: bool) -> bool:
+    set_setting("allow_registration", "true" if allow else "false")
+    return allow
+
+def count_users() -> int:
+    sql = "SELECT COUNT(*) as cnt FROM users"
+    with get_db() as conn:
+        cur = conn.execute(sql)
+        row = cur.fetchone()
+        if not row:
+            return 0
+        return row["cnt"] if isinstance(row, dict) else row[0]
+
+def create_user(username: str, password: str, email: str = "") -> Dict[str, Any]:
+    username = username.strip().lower()
+    email_clean = email.strip().lower() if email else None
+    pw_hash = hash_password(password)
+    rec_key = generate_recovery_key()
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    role = "admin"
+
+    with get_db() as conn:
+        if USE_POSTGRES:
+            sql = _format_sql("INSERT INTO users (username, email, password_hash, recovery_key, role, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id")
+            cur = conn.execute(sql, (username, email_clean, pw_hash, rec_key, role, now))
+            row = cur.fetchone()
+            uid = row["id"] if isinstance(row, dict) else row[0]
+        else:
+            sql = "INSERT INTO users (username, email, password_hash, recovery_key, role, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+            cur = conn.execute(sql, (username, email_clean, pw_hash, rec_key, role, now))
+            uid = cur.lastrowid
+        return {
+            "id": uid,
+            "username": username,
+            "email": email_clean,
+            "recovery_key": rec_key,
+            "role": role,
+            "created_at": now
+        }
+
+def authenticate_user(username_or_email: str, password: str) -> Optional[Dict[str, Any]]:
+    target = username_or_email.strip().lower()
+    sql = _format_sql("SELECT id, username, email, password_hash, role, created_at FROM users WHERE username = ? OR email = ?")
+    with get_db() as conn:
+        cur = conn.execute(sql, (target, target))
+        row = cur.fetchone()
+        if not row:
+            return None
+        row_dict = dict(row)
+        if verify_password(password, row_dict["password_hash"]):
+            return {
+                "id": row_dict["id"],
+                "username": row_dict["username"],
+                "email": row_dict.get("email"),
+                "role": row_dict.get("role", "admin"),
+                "created_at": row_dict["created_at"]
+            }
+        return None
+
+def recover_password(identifier: str, recovery_key: str, new_password: str) -> bool:
+    target = identifier.strip().lower()
+    key_clean = recovery_key.strip().upper()
+    sql = _format_sql("SELECT id FROM users WHERE (username = ? OR email = ?) AND UPPER(recovery_key) = ?")
+    with get_db() as conn:
+        cur = conn.execute(sql, (target, target, key_clean))
+        row = cur.fetchone()
+        if not row:
+            return False
+        uid = row["id"] if isinstance(row, dict) else row[0]
+        new_hash = hash_password(new_password)
+        update_sql = _format_sql("UPDATE users SET password_hash = ? WHERE id = ?")
+        conn.execute(update_sql, (new_hash, uid))
+        return True
+
 
