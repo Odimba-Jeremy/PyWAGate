@@ -59,3 +59,13 @@ class WebhookResponse(BaseModel):
     secret: Optional[str]
     active: int
     created_at: str
+
+class ApiKeyCreateRequest(BaseModel):
+    name: str = Field(..., description="Nom identifiant de l'application (ex: 'App Mobile', 'CRM')")
+
+class ApiKeyItem(BaseModel):
+    id: int
+    name: str
+    key: str
+    active: int
+    created_at: str

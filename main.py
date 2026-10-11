@@ -1,4 +1,4 @@
-﻿import sys
+import sys
 if hasattr(sys.stdout, 'reconfigure'):
     try:
         sys.stdout.reconfigure(encoding='utf-8', errors='replace')
@@ -27,24 +27,28 @@ try:
     from . import config
     from .database import (
         init_db, list_sessions, get_session, delete_session,
-        list_messages, save_webhook, list_webhooks, delete_webhook, validate_key
+        list_messages, save_webhook, list_webhooks, delete_webhook, validate_key,
+        create_api_key, list_api_keys, revoke_api_key
     )
     from .schemas import (
         StandardResponse, StartSessionRequest, SessionResponse,
         QRCodeResponse, SendTextMessageRequest, MessageItem,
-        WebhookCreateRequest, WebhookResponse
+        WebhookCreateRequest, WebhookResponse,
+        ApiKeyCreateRequest, ApiKeyItem
     )
     from .whatsapp import SessionManager
 except ImportError:
     import config
     from database import (
         init_db, list_sessions, get_session, delete_session,
-        list_messages, save_webhook, list_webhooks, delete_webhook, validate_key
+        list_messages, save_webhook, list_webhooks, delete_webhook, validate_key,
+        create_api_key, list_api_keys, revoke_api_key
     )
     from schemas import (
         StandardResponse, StartSessionRequest, SessionResponse,
         QRCodeResponse, SendTextMessageRequest, MessageItem,
-        WebhookCreateRequest, WebhookResponse
+        WebhookCreateRequest, WebhookResponse,
+        ApiKeyCreateRequest, ApiKeyItem
     )
     from whatsapp import SessionManager
 
@@ -84,15 +88,15 @@ session_mgr = SessionManager(on_event=on_session_event)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
-    logger.info("OpenWA base de donnÃ©es SQLite initialisÃ©e.")
+    logger.info("OpenWA base de données initialisée.")
     yield
     for sess in list(session_mgr.sessions.values()):
         await sess.stop()
-    logger.info("OpenWA arrÃªtÃ©.")
+    logger.info("OpenWA arrêté.")
 
 app = FastAPI(
-    title="OpenWA - Python WhatsApp API Gateway",
-    description="Lightweight monolithic WhatsApp Gateway with SQLite persistence.",
+    title="PyWAGate - WhatsApp API Gateway",
+    description="Passerelle API WhatsApp sécurisée en Python avec gestionnaire de clés API et webhooks.",
     version="1.0.0",
     lifespan=lifespan
 )
@@ -107,14 +111,27 @@ app.add_middleware(
 
 def verify_api_key(
     x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
+    authorization: Optional[str] = Header(None, alias="Authorization"),
     api_key: Optional[str] = Query(None)
 ):
     key = x_api_key or api_key
-    if not config.API_KEY:
+    if not key and authorization:
+        if authorization.startswith("Bearer "):
+            key = authorization[7:].strip()
+        else:
+            key = authorization.strip()
+
+    # Si aucune clé configurée dans .env et aucune en base, auth ouverte
+    if not config.API_KEY and len(list_api_keys()) == 0:
         return True
-    if key == config.API_KEY or validate_key(key):
+
+    if validate_key(key):
         return True
-    raise HTTPException(status_code=401, detail="ClÃ© API invalide ou manquante")
+
+    raise HTTPException(
+        status_code=401,
+        detail="Clé API invalide ou manquante. Ajoutez l'en-tête 'X-API-Key: votre_clé' ou 'Authorization: Bearer votre_clé'."
+    )
 
 # --- Interactive Web Dashboard ---
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
@@ -125,7 +142,7 @@ def dashboard():
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>OpenWA Python Gateway</title>
+        <title>PyWAGate - WhatsApp Gateway</title>
         <style>
             :root {
                 --primary: #25D366;
@@ -135,31 +152,40 @@ def dashboard():
                 --text: #e9edef;
                 --muted: #8696a0;
                 --border: #2a3942;
+                --code-bg: #111b21;
             }
             body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
-            .container { max-width: 950px; margin: 0 auto; }
-            header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 15px; margin-bottom: 25px; }
+            .container { max-width: 1050px; margin: 0 auto; }
+            header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 15px; margin-bottom: 25px; flex-wrap: wrap; gap: 10px; }
             h1 { margin: 0; color: var(--primary); font-size: 24px; display: flex; align-items: center; gap: 10px; }
             .badge { background: #233138; padding: 4px 10px; border-radius: 12px; font-size: 12px; color: var(--primary); border: 1px solid var(--primary); }
             .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
             @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
-            .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+            .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 20px; }
             h2 { font-size: 18px; margin-top: 0; margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
-            input, textarea, button { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 6px; border: 1px solid var(--border); background: #111b21; color: #fff; margin-bottom: 10px; font-size: 14px; }
+            input, textarea, button, select { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 6px; border: 1px solid var(--border); background: #111b21; color: #fff; margin-bottom: 10px; font-size: 14px; }
             button { background: var(--primary); color: #000; font-weight: 600; cursor: pointer; border: none; transition: 0.2s; }
             button:hover { background: #1ebd5b; }
+            button.danger { background: #ff5252; color: #fff; }
+            button.danger:hover { background: #e04848; }
             .qr-box { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 220px; background: #111b21; border-radius: 8px; border: 1px dashed var(--border); }
-            .logs { max-height: 200px; overflow-y: auto; background: #111b21; padding: 10px; font-family: monospace; font-size: 12px; border-radius: 6px; color: #aebac1; }
+            .logs { max-height: 220px; overflow-y: auto; background: #111b21; padding: 10px; font-family: monospace; font-size: 12px; border-radius: 6px; color: #aebac1; }
             .nav-links a { color: var(--primary); text-decoration: none; margin-left: 15px; font-size: 14px; }
+            .key-pill { background: #111b21; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--primary); font-family: monospace; color: var(--primary); display: flex; justify-content: space-between; align-items: center; word-break: break-all; margin-top: 10px; }
+            .copy-btn { width: auto; padding: 4px 10px; font-size: 12px; margin: 0 0 0 10px; }
+            pre { background: #111b21; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 12px; color: #58a6ff; }
+            table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+            th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+            th { color: var(--muted); }
         </style>
     </head>
     <body>
         <div class="container">
             <header>
-                <h1>OpenWA <span>âš¡ Python Monolith</span></h1>
+                <h1>PyWAGate <span>⚡ WhatsApp Gateway</span></h1>
                 <div>
-                    <span class="badge">SQLite PersistÃ©</span>
-                    <span class="nav-links"><a href="/docs" target="_blank">Documentation API Swagger â†’</a></span>
+                    <span class="badge">🔒 Sécurisé par API Key</span>
+                    <span class="nav-links"><a href="/docs" target="_blank">Documentation Swagger →</a></span>
                 </div>
             </header>
 
@@ -168,24 +194,51 @@ def dashboard():
                 <div class="card">
                     <h2>1. Session WhatsApp & QR Code</h2>
                     <input type="text" id="sessionId" value="default" placeholder="ID de session">
-                    <button onclick="startSession()">DÃ©marrer la session</button>
+                    <button onclick="startSession()">Démarrer la session</button>
                     <div class="qr-box" id="qrContainer">
-                        <span style="color: var(--muted);">Cliquez sur DÃ©marrer pour vous connecter</span>
+                        <span style="color: var(--muted);">Cliquez sur Démarrer pour vous connecter</span>
                     </div>
                 </div>
 
                 <!-- Message Tester -->
                 <div class="card">
-                    <h2>2. Envoyer un message</h2>
-                    <input type="text" id="targetPhone" placeholder="NumÃ©ro (ex: 33612345678)">
+                    <h2>2. Envoyer un message WhatsApp</h2>
+                    <input type="text" id="targetPhone" placeholder="Numéro avec indicatif (ex: 243979462270)">
                     <textarea id="messageText" rows="3" placeholder="Votre message texte..."></textarea>
-                    <button onclick="sendMessage()">Envoyer le message WhatsApp</button>
+                    <input type="text" id="authKeyInput" placeholder="Clé API (Optionnel si Master Key dans .env)">
+                    <button onclick="sendMessage()">Envoyer le message</button>
                     <div id="sendResult" style="margin-top: 10px; font-size: 13px;"></div>
                 </div>
             </div>
 
-            <div class="card" style="margin-top: 20px;">
-                <h2>3. Derniers messages</h2>
+            <!-- API Keys Management -->
+            <div class="card">
+                <h2>3. 🔑 Générateur & Gestion des Clés API</h2>
+                <p style="font-size: 13px; color: var(--muted); margin-top: 0;">
+                    Générez des clés d'accès uniques pour vos applications mobiles, sites web ou scripts afin de sécuriser l'envoi de messages.
+                </p>
+                <div style="display: flex; gap: 10px;">
+                    <input type="text" id="newKeyName" placeholder="Nom de l'application (ex: CRM, App Mobile, Bot IA)" style="margin-bottom: 0;">
+                    <button onclick="generateApiKey()" style="width: 250px;">Générer la Clé API</button>
+                </div>
+
+                <div id="newKeyDisplay" style="display: none;"></div>
+
+                <h3 style="font-size: 14px; margin-top: 20px; color: var(--muted);">Clés API actives :</h3>
+                <div id="keysTableContainer">Chargement des clés...</div>
+
+                <h3 style="font-size: 14px; margin-top: 25px; color: var(--muted);">Exemple d'intégration dans vos applications :</h3>
+                <pre><code># Exemple Python
+import requests
+headers = {"X-API-Key": "VOTRE_CLE_API", "Content-Type": "application/json"}
+payload = {"session_id": "default", "to": "243979462270", "message": "Bonjour !"}
+response = requests.post("https://votre-app.onrender.com/api/messages/send", json=payload, headers=headers)
+print(response.json())</code></pre>
+            </div>
+
+            <!-- Messages Log -->
+            <div class="card">
+                <h2>4. Historique des messages</h2>
                 <div class="logs" id="messagesList">Chargement des messages...</div>
             </div>
         </div>
@@ -196,7 +249,7 @@ def dashboard():
             async function startSession() {
                 const id = document.getElementById('sessionId').value.trim() || 'default';
                 const container = document.getElementById('qrContainer');
-                container.innerHTML = '<span style="color:var(--muted)">â³ Connexion aux serveurs WhatsApp en cours...</span>';
+                container.innerHTML = '<span style="color:var(--muted)">⏳ Connexion aux serveurs WhatsApp en cours...</span>';
                 
                 try {
                     await fetch('/api/sessions/start', {
@@ -222,12 +275,12 @@ def dashboard():
                     const container = document.getElementById('qrContainer');
 
                     if (data.status === 'CONNECTED') {
-                        container.innerHTML = `<div style="text-align:center"><span style="color:var(--primary);font-size:20px;font-weight:bold;">âœ… WhatsApp ConnectÃ©</span><p style="margin-top:5px;color:var(--muted)">NumÃ©ro: ${data.phone_number || 'OK'}</p></div>`;
+                        container.innerHTML = `<div style="text-align:center"><span style="color:var(--primary);font-size:20px;font-weight:bold;">✅ WhatsApp Connecté</span><p style="margin-top:5px;color:var(--muted)">Numéro: ${data.phone_number || 'OK'}</p></div>`;
                         if (statusPoller) clearInterval(statusPoller);
                     } else if (data.qr_code && data.qr_code.startsWith('data:image')) {
-                        container.innerHTML = `<img src="${data.qr_code}" alt="Scanner le QR Code" style="width:200px;height:200px;border-radius:6px;"><p style="font-size:12px;color:var(--muted);margin-top:8px;">Scannez ce QR Code dans WhatsApp > Appareils connectÃ©s</p>`;
+                        container.innerHTML = `<img src="${data.qr_code}" alt="Scanner le QR Code" style="width:200px;height:200px;border-radius:6px;"><p style="font-size:12px;color:var(--muted);margin-top:8px;">Scannez ce QR Code dans WhatsApp > Appareils connectés</p>`;
                     } else if (data.status === 'INITIALIZING') {
-                        container.innerHTML = '<span style="color:var(--muted)">â³ RÃ©cupÃ©ration du QR code WhatsApp...</span>';
+                        container.innerHTML = '<span style="color:var(--muted)">⏳ Récupération du QR code WhatsApp...</span>';
                     }
                 } catch(e) {
                     console.error(e);
@@ -239,24 +292,97 @@ def dashboard():
                 const id = document.getElementById('sessionId').value.trim() || 'default';
                 const to = document.getElementById('targetPhone').value.trim();
                 const msg = document.getElementById('messageText').value.trim();
+                const apiKey = document.getElementById('authKeyInput').value.trim();
                 const resDiv = document.getElementById('sendResult');
 
-                if (!to || !msg) { alert('Veuillez remplir le numÃ©ro et le message'); return; }
+                if (!to || !msg) { alert('Veuillez remplir le numéro et le message'); return; }
 
                 resDiv.innerHTML = 'Envoi en cours...';
-                const res = await fetch('/api/messages/send', {
+                const headers = {'Content-Type': 'application/json'};
+                if (apiKey) headers['X-API-Key'] = apiKey;
+
+                try {
+                    const res = await fetch('/api/messages/send', {
+                        method: 'POST',
+                        headers: headers,
+                        body: JSON.stringify({session_id: id, to: to, message: msg})
+                    });
+                    const result = await res.json();
+                    if (res.ok && result.success) {
+                        resDiv.innerHTML = '<span style="color:var(--primary)">Message envoyé avec succès !</span>';
+                        document.getElementById('messageText').value = '';
+                        loadMessages();
+                    } else {
+                        resDiv.innerHTML = '<span style="color:#ff6b6b">Erreur (' + res.status + '): ' + (result.detail || result.message) + '</span>';
+                    }
+                } catch(e) {
+                    resDiv.innerHTML = '<span style="color:#ff6b6b">Erreur de connexion</span>';
+                }
+            }
+
+            async function generateApiKey() {
+                const nameInput = document.getElementById('newKeyName');
+                const name = nameInput.value.trim() || 'Mon Application';
+                const display = document.getElementById('newKeyDisplay');
+
+                const res = await fetch('/api/keys', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({session_id: id, to: to, message: msg})
+                    body: JSON.stringify({name: name})
                 });
-                const result = await res.json();
-                if (result.success) {
-                    resDiv.innerHTML = '<span style="color:var(--primary)">Message envoyÃ© avec succÃ¨s !</span>';
-                    document.getElementById('messageText').value = '';
-                    loadMessages();
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    nameInput.value = '';
+                    const key = data.data.key;
+                    display.style.display = 'block';
+                    display.innerHTML = `
+                        <div class="key-pill">
+                            <span><b>${data.data.name}</b> : ${key}</span>
+                            <button class="copy-btn" onclick="navigator.clipboard.writeText('${key}'); alert('Clé copiée dans le presse-papier !');">Copier</button>
+                        </div>
+                    `;
+                    loadKeys();
                 } else {
-                    resDiv.innerHTML = '<span style="color:#ff6b6b">Erreur: ' + result.message + '</span>';
+                    alert('Erreur: ' + (data.detail || data.message));
                 }
+            }
+
+            async function loadKeys() {
+                const res = await fetch('/api/keys');
+                const container = document.getElementById('keysTableContainer');
+                if (!res.ok) {
+                    container.innerHTML = '<span style="color:var(--muted)">Authentification requise pour lister les clés.</span>';
+                    return;
+                }
+                const keys = await res.json();
+                if (keys.length === 0) {
+                    container.innerHTML = '<span style="color:var(--muted)">Aucune clé API personnalisée générée pour le moment.</span>';
+                    return;
+                }
+                container.innerHTML = `
+                    <table>
+                        <thead>
+                            <tr><th>ID</th><th>Nom de l'application</th><th>Clé API</th><th>Créée le</th><th>Action</th></tr>
+                        </thead>
+                        <tbody>
+                            ${keys.map(k => `
+                                <tr>
+                                    <td>${k.id}</td>
+                                    <td><b>${k.name}</b></td>
+                                    <td><code>${k.key.substring(0, 10)}...${k.key.substring(k.key.length - 4)}</code></td>
+                                    <td>${k.created_at.substring(0, 10)}</td>
+                                    <td><button class="danger" style="width:auto;padding:3px 8px;font-size:11px;" onclick="deleteKey(${k.id})">Révoquer</button></td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+            }
+
+            async function deleteKey(id) {
+                if (!confirm('Voulez-vous vraiment révoquer cette clé API ?')) return;
+                await fetch(`/api/keys/${id}`, { method: 'DELETE' });
+                loadKeys();
             }
 
             async function loadMessages() {
@@ -273,6 +399,7 @@ def dashboard():
             setInterval(loadMessages, 5000);
             checkStatus();
             loadMessages();
+            loadKeys();
         </script>
     </body>
     </html>
@@ -282,14 +409,33 @@ def dashboard():
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "openwa-python", "database": "sqlite", "version": "1.0.0"}
+    return {"status": "ok", "service": "pywa-gateway", "database": "neon-postgres" if "postgres" in config.DATABASE_URL else "sqlite", "version": "1.0.0"}
 
+# API Keys Endpoints
+# API Keys Endpoints (Accessibles depuis le Dashboard)
+@app.post("/api/keys", response_model=StandardResponse)
+def generate_key(req: ApiKeyCreateRequest):
+    item = create_api_key(req.name)
+    return StandardResponse(success=True, message=f"Clé API '{req.name}' créée avec succès", data=item)
+
+@app.get("/api/keys", response_model=List[ApiKeyItem])
+def get_all_keys():
+    return list_api_keys()
+
+@app.delete("/api/keys/{key_id}", response_model=StandardResponse)
+def remove_key(key_id: int):
+    deleted = revoke_api_key(key_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Clé API non trouvée")
+    return StandardResponse(success=True, message="Clé API révoquée avec succès")
+
+# Sessions Endpoints
 @app.post("/api/sessions/start", response_model=StandardResponse)
 async def start_session(req: StartSessionRequest, background_tasks: BackgroundTasks):
     session = await session_mgr.start_session(session_id=req.session_id, name=req.name or "WhatsApp")
     return StandardResponse(
         success=True,
-        message=f"Session {req.session_id} dÃ©marrÃ©e",
+        message=f"Session {req.session_id} démarrée",
         data={"session_id": session.session_id, "status": session.status}
     )
 
@@ -340,11 +486,12 @@ def get_session_qr(session_id: str):
     )
 
 @app.delete("/api/sessions/{session_id}", response_model=StandardResponse)
-async def terminate_session(session_id: str):
+async def terminate_session(session_id: str, authorized: bool = Depends(verify_api_key)):
     await session_mgr.stop_session(session_id)
     delete_session(session_id)
-    return StandardResponse(success=True, message=f"Session {session_id} supprimÃ©e")
+    return StandardResponse(success=True, message=f"Session {session_id} supprimée")
 
+# Messages Endpoints
 @app.post("/api/messages/send", response_model=StandardResponse)
 async def send_text_message(req: SendTextMessageRequest, authorized: bool = Depends(verify_api_key)):
     session = session_mgr.get_session(req.session_id)
@@ -352,35 +499,35 @@ async def send_text_message(req: SendTextMessageRequest, authorized: bool = Depe
         session = await session_mgr.start_session(req.session_id)
     
     res = await session.send_text(req.to, req.message)
-    return StandardResponse(success=True, message="Message envoyÃ©", data=res)
+    return StandardResponse(success=True, message="Message envoyé", data=res)
 
 @app.get("/api/messages", response_model=List[MessageItem])
-def get_messages_history(session_id: Optional[str] = None, limit: int = 50):
+def get_messages_history(session_id: Optional[str] = None, limit: int = 50, authorized: bool = Depends(verify_api_key)):
     return list_messages(session_id=session_id, limit=limit)
 
+# Webhooks Endpoints
 @app.post("/api/webhooks", response_model=StandardResponse)
 def create_webhook(req: WebhookCreateRequest, authorized: bool = Depends(verify_api_key)):
     wh_id = save_webhook(req.url, req.events or "*", req.secret)
-    return StandardResponse(success=True, message="Webhook enregistrÃ©", data={"id": wh_id, "url": req.url})
+    return StandardResponse(success=True, message="Webhook enregistré", data={"id": wh_id, "url": req.url})
 
 @app.get("/api/webhooks", response_model=List[WebhookResponse])
-def get_webhooks():
+def get_webhooks(authorized: bool = Depends(verify_api_key)):
     return list_webhooks()
 
 @app.delete("/api/webhooks/{webhook_id}", response_model=StandardResponse)
 def remove_webhook(webhook_id: int, authorized: bool = Depends(verify_api_key)):
     deleted = delete_webhook(webhook_id)
     if not deleted:
-        raise HTTPException(status_code=404, detail="Webhook non trouvÃ©")
-    return StandardResponse(success=True, message="Webhook supprimÃ©")
+        raise HTTPException(status_code=404, detail="Webhook non trouvé")
+    return StandardResponse(success=True, message="Webhook supprimé")
 
 def run():
     """CLI runner entry point."""
     import uvicorn
-    print(f"\n[+] Demarrage d'OpenWA Python (SQLite Database) sur http://{config.HOST}:{config.PORT}")
+    print(f"\n[+] Demarrage de PyWAGate sur http://{config.HOST}:{config.PORT}")
     print(f"[*] Swagger Docs sur http://localhost:{config.PORT}/docs\n")
     uvicorn.run(app, host=config.HOST, port=config.PORT)
 
 if __name__ == "__main__":
     run()
-

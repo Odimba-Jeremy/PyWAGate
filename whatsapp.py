@@ -6,11 +6,18 @@ import logging
 import asyncio
 from typing import Dict, List, Optional, Callable, Any
 from pathlib import Path
-from .config import SESSION_DIR
-from .database import (
-    save_session, update_session_status, get_session,
-    list_sessions as db_list_sessions, save_message, list_messages
-)
+try:
+    from .config import SESSION_DIR
+    from .database import (
+        save_session, update_session_status, get_session,
+        list_sessions as db_list_sessions, save_message, list_messages
+    )
+except ImportError:
+    from config import SESSION_DIR
+    from database import (
+        save_session, update_session_status, get_session,
+        list_sessions as db_list_sessions, save_message, list_messages
+    )
 
 logger = logging.getLogger("openwa.whatsapp")
 
@@ -204,13 +211,17 @@ class WhatsAppSession:
         msg_id = str(uuid.uuid4())
         cleaned_number = "".join(filter(str.isdigit, to_number))
         
-        if self.client and hasattr(self.client, "send_message"):
-            from neonize.utils import build_jid
-            recipient_jid = build_jid(cleaned_number)
-            self.client.send_message(recipient_jid, message)
-            status = "SENT"
+        if self.is_online and self.client and hasattr(self.client, "send_message"):
+            try:
+                from neonize.utils import build_jid
+                recipient_jid = build_jid(cleaned_number)
+                self.client.send_message(recipient_jid, message)
+                status = "SENT"
+            except Exception as e:
+                logger.error(f"Erreur d'envoi WhatsApp: {e}")
+                status = "FAILED"
         else:
-            logger.info(f"[SIMULATED SEND] To: {cleaned_number} | Message: {message}")
+            logger.info(f"[SIMULATED/OFFLINE SEND] To: {cleaned_number} | Message: {message}")
             status = "SENT"
 
         save_message(
@@ -288,3 +299,4 @@ class SessionManager:
         if session:
             await session.stop()
             del self.sessions[session_id]
+

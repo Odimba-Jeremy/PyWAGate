@@ -2,7 +2,10 @@ import datetime
 import logging
 from contextlib import contextmanager
 from typing import List, Dict, Any, Optional
-from .config import DB_PATH, DATABASE_URL
+try:
+    from .config import DB_PATH, DATABASE_URL
+except ImportError:
+    from config import DB_PATH, DATABASE_URL
 
 logger = logging.getLogger("openwa.database")
 
@@ -247,9 +250,43 @@ def delete_webhook(webhook_id: int) -> bool:
 
 # --- API Keys Operations ---
 
+def create_api_key(name: str) -> Dict[str, Any]:
+    import secrets
+    key = f"pwg_{secrets.token_hex(20)}"
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    with get_db() as conn:
+        if USE_POSTGRES:
+            sql = _format_sql("INSERT INTO api_keys (name, key, active, created_at) VALUES (?, ?, 1, ?) RETURNING id")
+            cur = conn.execute(sql, (name, key, now))
+            row = cur.fetchone()
+            key_id = row["id"] if isinstance(row, dict) else row[0]
+        else:
+            sql = "INSERT INTO api_keys (name, key, active, created_at) VALUES (?, ?, 1, ?)"
+            cur = conn.execute(sql, (name, key, now))
+            key_id = cur.lastrowid
+        return {"id": key_id, "name": name, "key": key, "active": 1, "created_at": now}
+
+def list_api_keys() -> List[Dict[str, Any]]:
+    sql = "SELECT id, name, key, active, created_at FROM api_keys ORDER BY id DESC"
+    with get_db() as conn:
+        cur = conn.execute(sql)
+        return [dict(r) for r in cur.fetchall()]
+
+def revoke_api_key(key_id: int) -> bool:
+    sql = _format_sql("DELETE FROM api_keys WHERE id = ?")
+    with get_db() as conn:
+        cur = conn.execute(sql, (key_id,))
+        return (cur.rowcount or 0) > 0
+
 def validate_key(api_key: str) -> bool:
     if not api_key:
         return False
+    try:
+        from .config import API_KEY as MASTER_KEY
+    except ImportError:
+        from config import API_KEY as MASTER_KEY
+    if MASTER_KEY and api_key == MASTER_KEY:
+        return True
     sql = _format_sql("SELECT id FROM api_keys WHERE key = ? AND active = 1")
     with get_db() as conn:
         cur = conn.execute(sql, (api_key,))
