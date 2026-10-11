@@ -1,4 +1,4 @@
-import sys
+﻿import sys
 if hasattr(sys.stdout, 'reconfigure'):
     try:
         sys.stdout.reconfigure(encoding='utf-8', errors='replace')
@@ -23,17 +23,30 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 import httpx
 
-from . import config
-from .database import (
-    init_db, list_sessions, get_session, delete_session,
-    list_messages, save_webhook, list_webhooks, delete_webhook, validate_key
-)
-from .schemas import (
-    StandardResponse, StartSessionRequest, SessionResponse,
-    QRCodeResponse, SendTextMessageRequest, MessageItem,
-    WebhookCreateRequest, WebhookResponse
-)
-from .whatsapp import SessionManager
+try:
+    from . import config
+    from .database import (
+        init_db, list_sessions, get_session, delete_session,
+        list_messages, save_webhook, list_webhooks, delete_webhook, validate_key
+    )
+    from .schemas import (
+        StandardResponse, StartSessionRequest, SessionResponse,
+        QRCodeResponse, SendTextMessageRequest, MessageItem,
+        WebhookCreateRequest, WebhookResponse
+    )
+    from .whatsapp import SessionManager
+except ImportError:
+    import config
+    from database import (
+        init_db, list_sessions, get_session, delete_session,
+        list_messages, save_webhook, list_webhooks, delete_webhook, validate_key
+    )
+    from schemas import (
+        StandardResponse, StartSessionRequest, SessionResponse,
+        QRCodeResponse, SendTextMessageRequest, MessageItem,
+        WebhookCreateRequest, WebhookResponse
+    )
+    from whatsapp import SessionManager
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("openwa.main")
@@ -71,11 +84,11 @@ session_mgr = SessionManager(on_event=on_session_event)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
-    logger.info("OpenWA base de données SQLite initialisée.")
+    logger.info("OpenWA base de donnÃ©es SQLite initialisÃ©e.")
     yield
     for sess in list(session_mgr.sessions.values()):
         await sess.stop()
-    logger.info("OpenWA arrêté.")
+    logger.info("OpenWA arrÃªtÃ©.")
 
 app = FastAPI(
     title="OpenWA - Python WhatsApp API Gateway",
@@ -101,7 +114,7 @@ def verify_api_key(
         return True
     if key == config.API_KEY or validate_key(key):
         return True
-    raise HTTPException(status_code=401, detail="Clé API invalide ou manquante")
+    raise HTTPException(status_code=401, detail="ClÃ© API invalide ou manquante")
 
 # --- Interactive Web Dashboard ---
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
@@ -143,10 +156,10 @@ def dashboard():
     <body>
         <div class="container">
             <header>
-                <h1>OpenWA <span>⚡ Python Monolith</span></h1>
+                <h1>OpenWA <span>âš¡ Python Monolith</span></h1>
                 <div>
-                    <span class="badge">SQLite Persisté</span>
-                    <span class="nav-links"><a href="/docs" target="_blank">Documentation API Swagger →</a></span>
+                    <span class="badge">SQLite PersistÃ©</span>
+                    <span class="nav-links"><a href="/docs" target="_blank">Documentation API Swagger â†’</a></span>
                 </div>
             </header>
 
@@ -155,16 +168,16 @@ def dashboard():
                 <div class="card">
                     <h2>1. Session WhatsApp & QR Code</h2>
                     <input type="text" id="sessionId" value="default" placeholder="ID de session">
-                    <button onclick="startSession()">Démarrer la session</button>
+                    <button onclick="startSession()">DÃ©marrer la session</button>
                     <div class="qr-box" id="qrContainer">
-                        <span style="color: var(--muted);">Cliquez sur Démarrer pour vous connecter</span>
+                        <span style="color: var(--muted);">Cliquez sur DÃ©marrer pour vous connecter</span>
                     </div>
                 </div>
 
                 <!-- Message Tester -->
                 <div class="card">
                     <h2>2. Envoyer un message</h2>
-                    <input type="text" id="targetPhone" placeholder="Numéro (ex: 33612345678)">
+                    <input type="text" id="targetPhone" placeholder="NumÃ©ro (ex: 33612345678)">
                     <textarea id="messageText" rows="3" placeholder="Votre message texte..."></textarea>
                     <button onclick="sendMessage()">Envoyer le message WhatsApp</button>
                     <div id="sendResult" style="margin-top: 10px; font-size: 13px;"></div>
@@ -183,7 +196,7 @@ def dashboard():
             async function startSession() {
                 const id = document.getElementById('sessionId').value.trim() || 'default';
                 const container = document.getElementById('qrContainer');
-                container.innerHTML = '<span style="color:var(--muted)">⏳ Connexion aux serveurs WhatsApp en cours...</span>';
+                container.innerHTML = '<span style="color:var(--muted)">â³ Connexion aux serveurs WhatsApp en cours...</span>';
                 
                 try {
                     await fetch('/api/sessions/start', {
@@ -209,12 +222,12 @@ def dashboard():
                     const container = document.getElementById('qrContainer');
 
                     if (data.status === 'CONNECTED') {
-                        container.innerHTML = `<div style="text-align:center"><span style="color:var(--primary);font-size:20px;font-weight:bold;">✅ WhatsApp Connecté</span><p style="margin-top:5px;color:var(--muted)">Numéro: ${data.phone_number || 'OK'}</p></div>`;
+                        container.innerHTML = `<div style="text-align:center"><span style="color:var(--primary);font-size:20px;font-weight:bold;">âœ… WhatsApp ConnectÃ©</span><p style="margin-top:5px;color:var(--muted)">NumÃ©ro: ${data.phone_number || 'OK'}</p></div>`;
                         if (statusPoller) clearInterval(statusPoller);
                     } else if (data.qr_code && data.qr_code.startsWith('data:image')) {
-                        container.innerHTML = `<img src="${data.qr_code}" alt="Scanner le QR Code" style="width:200px;height:200px;border-radius:6px;"><p style="font-size:12px;color:var(--muted);margin-top:8px;">Scannez ce QR Code dans WhatsApp > Appareils connectés</p>`;
+                        container.innerHTML = `<img src="${data.qr_code}" alt="Scanner le QR Code" style="width:200px;height:200px;border-radius:6px;"><p style="font-size:12px;color:var(--muted);margin-top:8px;">Scannez ce QR Code dans WhatsApp > Appareils connectÃ©s</p>`;
                     } else if (data.status === 'INITIALIZING') {
-                        container.innerHTML = '<span style="color:var(--muted)">⏳ Récupération du QR code WhatsApp...</span>';
+                        container.innerHTML = '<span style="color:var(--muted)">â³ RÃ©cupÃ©ration du QR code WhatsApp...</span>';
                     }
                 } catch(e) {
                     console.error(e);
@@ -228,7 +241,7 @@ def dashboard():
                 const msg = document.getElementById('messageText').value.trim();
                 const resDiv = document.getElementById('sendResult');
 
-                if (!to || !msg) { alert('Veuillez remplir le numéro et le message'); return; }
+                if (!to || !msg) { alert('Veuillez remplir le numÃ©ro et le message'); return; }
 
                 resDiv.innerHTML = 'Envoi en cours...';
                 const res = await fetch('/api/messages/send', {
@@ -238,7 +251,7 @@ def dashboard():
                 });
                 const result = await res.json();
                 if (result.success) {
-                    resDiv.innerHTML = '<span style="color:var(--primary)">Message envoyé avec succès !</span>';
+                    resDiv.innerHTML = '<span style="color:var(--primary)">Message envoyÃ© avec succÃ¨s !</span>';
                     document.getElementById('messageText').value = '';
                     loadMessages();
                 } else {
@@ -276,7 +289,7 @@ async def start_session(req: StartSessionRequest, background_tasks: BackgroundTa
     session = await session_mgr.start_session(session_id=req.session_id, name=req.name or "WhatsApp")
     return StandardResponse(
         success=True,
-        message=f"Session {req.session_id} démarrée",
+        message=f"Session {req.session_id} dÃ©marrÃ©e",
         data={"session_id": session.session_id, "status": session.status}
     )
 
@@ -330,7 +343,7 @@ def get_session_qr(session_id: str):
 async def terminate_session(session_id: str):
     await session_mgr.stop_session(session_id)
     delete_session(session_id)
-    return StandardResponse(success=True, message=f"Session {session_id} supprimée")
+    return StandardResponse(success=True, message=f"Session {session_id} supprimÃ©e")
 
 @app.post("/api/messages/send", response_model=StandardResponse)
 async def send_text_message(req: SendTextMessageRequest, authorized: bool = Depends(verify_api_key)):
@@ -339,7 +352,7 @@ async def send_text_message(req: SendTextMessageRequest, authorized: bool = Depe
         session = await session_mgr.start_session(req.session_id)
     
     res = await session.send_text(req.to, req.message)
-    return StandardResponse(success=True, message="Message envoyé", data=res)
+    return StandardResponse(success=True, message="Message envoyÃ©", data=res)
 
 @app.get("/api/messages", response_model=List[MessageItem])
 def get_messages_history(session_id: Optional[str] = None, limit: int = 50):
@@ -348,7 +361,7 @@ def get_messages_history(session_id: Optional[str] = None, limit: int = 50):
 @app.post("/api/webhooks", response_model=StandardResponse)
 def create_webhook(req: WebhookCreateRequest, authorized: bool = Depends(verify_api_key)):
     wh_id = save_webhook(req.url, req.events or "*", req.secret)
-    return StandardResponse(success=True, message="Webhook enregistré", data={"id": wh_id, "url": req.url})
+    return StandardResponse(success=True, message="Webhook enregistrÃ©", data={"id": wh_id, "url": req.url})
 
 @app.get("/api/webhooks", response_model=List[WebhookResponse])
 def get_webhooks():
@@ -358,8 +371,8 @@ def get_webhooks():
 def remove_webhook(webhook_id: int, authorized: bool = Depends(verify_api_key)):
     deleted = delete_webhook(webhook_id)
     if not deleted:
-        raise HTTPException(status_code=404, detail="Webhook non trouvé")
-    return StandardResponse(success=True, message="Webhook supprimé")
+        raise HTTPException(status_code=404, detail="Webhook non trouvÃ©")
+    return StandardResponse(success=True, message="Webhook supprimÃ©")
 
 def run():
     """CLI runner entry point."""
@@ -370,3 +383,4 @@ def run():
 
 if __name__ == "__main__":
     run()
+
