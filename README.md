@@ -22,7 +22,7 @@ Le projet utilise un système de connexion par QR code similaire à celui de Wha
 
 ---
 
-Sommaire
+📑 Sommaire
 
 - "Auteur" (#-auteur)
 - "Fonctionnalités" (#-fonctionnalités)
@@ -45,7 +45,7 @@ Sommaire
 
 ---
 
-Auteur
+👨‍💻 Auteur
 
 Jeremih JR Odimba (Jokair)
 
@@ -56,7 +56,7 @@ Structure : Neptune Code
 
 ---
 
-Fonctionnalités
+✨ Fonctionnalités
 
 Badge| Fonctionnalité
 "QR Code" (https://img.shields.io/badge/QR%20Code-25D366?style=flat-square)| Connexion à WhatsApp par QR code.
@@ -76,7 +76,7 @@ Badge| Fonctionnalité
 
 ---
 
-Technologies utilisées
+🧰 Technologies utilisées
 
 Technologie| Utilisation
 "Python" (https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)| Langage principal
@@ -94,7 +94,7 @@ Les dépendances exactes sont définies dans "requirements.txt".
 
 ---
 
-Structure du projet
+📁 Structure du projet
 
 PyWAGate/
 ├── README.md
@@ -127,7 +127,7 @@ La structure réelle peut évoluer avec les versions du projet.
 
 ---
 
-Prérequis
+📋 Prérequis
 
 Avant l'installation, assurez-vous de disposer de :
 
@@ -141,7 +141,7 @@ Pour utiliser PostgreSQL, vous devez également disposer d'une base de données 
 
 ---
 
-Installation
+🚀 Installation
 
 1. Cloner le dépôt
 
@@ -170,7 +170,7 @@ pip install -r requirements.txt
 
 ---
 
-Configuration
+⚙️ Configuration
 
 Le projet utilise des variables d'environnement pour configurer le service.
 
@@ -208,7 +208,7 @@ DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DATABASE
 
 Remplacez les valeurs d'exemple par celles de votre propre base de données.
 
-Sécurité des variables d'environnement
+🔐 Sécurité des variables d'environnement
 
 - Ne publiez jamais votre fichier ".env".
 - Ne placez aucune véritable clé API ou aucun mot de passe dans le dépôt Git.
@@ -219,7 +219,7 @@ Sécurité des variables d'environnement
 
 ---
 
-Lancement
+▶️ Lancement
 
 Depuis le répertoire du projet, exécutez :
 
@@ -246,11 +246,11 @@ Ces adresses supposent que les routes correspondantes sont activées dans votre 
 
 ---
 
-API
+📡 API
 
 Les routes suivantes décrivent les fonctionnalités prévues par le projet. Les méthodes HTTP, les paramètres et les permissions exactes doivent être vérifiés dans la documentation Swagger de l'instance exécutée.
 
-Authentification
+🔐 Authentification
 
 "Authentification" (https://img.shields.io/badge/Authentification-005571?style=flat-square)
 
@@ -261,7 +261,7 @@ Récupération de compte| "/api/auth/recover"
 Vérification| "/api/auth/verify"
 État de l'authentification| "/api/auth/status"
 
-Sessions WhatsApp
+📱 Sessions WhatsApp
 
 "Sessions WhatsApp" (https://img.shields.io/badge/Sessions-25D366?style=flat-square&logo=whatsapp&logoColor=white)
 
@@ -272,7 +272,7 @@ Consulter l'état d'une session| "/api/sessions/status"
 Obtenir le QR code| "/api/sessions/qr"
 Supprimer une session| "/api/sessions/{session_id}"
 
-Messages
+💬 Messages
 
 "Messages" (https://img.shields.io/badge/Messages-25D366?style=flat-square)
 
@@ -280,7 +280,7 @@ Fonction| Route
 Envoyer un message| "/api/messages/send"
 Consulter les messages| "/api/messages"
 
-Clés API
+🔑 Clés API
 
 "Clés API" (https://img.shields.io/badge/Cl%C3%A9s%20API-25D366?style=flat-square)
 
@@ -289,7 +289,7 @@ Créer une clé API| "/api/keys"
 Lister les clés API| "/api/keys"
 Révoquer une clé API| "/api/keys/{key_id}"
 
-Webhooks
+🪝 Webhooks
 
 "Webhooks" (https://img.shields.io/badge/Webhooks-25D366?style=flat-square)
 
@@ -298,7 +298,7 @@ Créer un webhook| "/api/webhooks"
 Lister les webhooks| "/api/webhooks"
 Supprimer un webhook| "/api/webhooks/{webhook_id}"
 
-Paramètres
+⚙️ Paramètres
 
 "Paramètres" (https://img.shields.io/badge/Paramètres-25D366?style=flat-square)
 
@@ -310,7 +310,7 @@ Pour connaître la route exacte, les méthodes HTTP et les permissions nécessai
 
 ---
 
-Exemple d'envoi d'un message
+💻 Exemple d'envoi d'un message
 
 L'exemple suivant illustre un appel à l'endpoint d'envoi de messages.
 
@@ -366,7 +366,7 @@ Utilisez le mécanisme réellement pris en charge par la route concernée. Évit
 
 ---
 
-Base de données
+🗄️ Base de données
 
 Selon la version et la configuration, les données peuvent être réparties entre plusieurs tables.
 
@@ -384,7 +384,7 @@ La présence exacte de ces tables dépend des migrations et du code de la versio
 
 ---
 
-Sécurité
+🔒 Sécurité
 
 PyWAGate comporte plusieurs mécanismes de sécurité dont la configuration et le fonctionnement doivent être vérifiés avant une mise en production.
 
@@ -434,7 +434,7 @@ Cette liste constitue une base de vérification ; elle ne garantit pas que tous 
 
 ---
 
-À propos de la connexion WhatsApp
+📱 À propos de la connexion WhatsApp
 
 PyWAGate utilise une intégration WhatsApp reposant sur une session liée à un téléphone et un QR code.
 
@@ -459,7 +459,7 @@ Consultez également les conditions et politiques applicables :
 
 ---
 
-Tests et vérifications
+🧪 Tests et vérifications
 
 Avant de considérer le service comme prêt pour la production, vérifiez au minimum :
 
@@ -479,7 +479,7 @@ Avant de considérer le service comme prêt pour la production, vérifiez au min
 
 ---
 
-Dépannage
+🛠️ Dépannage
 
 L'application ne démarre pas
 
@@ -505,7 +505,7 @@ Vérifiez l'accessibilité de l'URL de destination, les réponses HTTP, les jour
 
 ---
 
-Licence
+📄 Licence
 
 "License" (https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)
 
@@ -519,7 +519,7 @@ Consultez le fichier ""LICENSE"" (LICENSE) pour prendre connaissance du texte in
 
 ---
 
-Contributions
+🤝 Contributions
 
 Les suggestions, rapports de bugs et améliorations sont les bienvenus.
 
@@ -534,7 +534,7 @@ Avant de proposer une modification :
 
 ---
 
-Développé par
+👨‍💻 Développé par
 
 Jeremih JR Odimba (Jokair)
 Neptune Code
