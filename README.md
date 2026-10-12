@@ -1,29 +1,37 @@
 # PyWAGate
 
-PyWAGate est une passerelle WhatsApp en Python basée sur FastAPI. Elle permet de démarrer des sessions WhatsApp, générer des QR codes pour l'authentification, envoyer des messages, gérer des webhooks, créer des clés API et administrer l'accès via une interface web locale.
+PyWAGate est une passerelle WhatsApp en Python basée sur FastAPI. Elle permet de démarrer des sessions WhatsApp, générer des QR codes pour l’authentification, envoyer des messages, gérer des webhooks, créer des clés API et administrer l’accès via une interface web locale.
+
+Auteur : Jeremih JR Odimba (jokair)
 
 ## Aperçu
 
-Ce projet fournit à la fois :
+PyWAGate est conçu pour servir de couche d’intégration entre une application Python et WhatsApp, avec une API REST sécurisée et un tableau de bord administrateur intégré. Le projet combine une architecture modulaire, une persistance de données flexible (SQLite ou PostgreSQL) et une interface web qui permet de gérer les sessions, les messages, les comptes utilisateurs et les clés d’accès.
 
-- une API REST sécurisée
-- un tableau de bord web interactif
-- la gestion des sessions WhatsApp
-- la persistance SQLite/PostgreSQL des sessions et messages
-- la gestion des utilisateurs, clés API et webhooks
-- la génération de QR code pour l'appairage WhatsApp
+## Objectif du projet
+
+L’objectif principal de PyWAGate est de fournir une solution simple et personnalisable pour :
+
+- connecter automatiquement un compte WhatsApp
+- scanner un QR code pour l’appairage
+- envoyer des messages textuels
+- enregistrer et consulter l’historique des messages
+- sécuriser l’accès via API keys et comptes utilisateurs
+- exposer des événements via des webhooks
+- gérer le système via un tableau de bord web
 
 ## Fonctionnalités principales
 
-- Démarrage et gestion de sessions WhatsApp
-- Génération de QR code pour l'appairage
+- Gestion de sessions WhatsApp avec QR code
+- Appairage et connexion sécurisée
 - Envoi de messages texte
-- Historique des messages enregistré en base
-- Gestion des webhooks
-- Création et révocation de clés API
-- Authentification utilisateur avec compte + clé de récupération
-- Interface d'administration locale via navigateur
+- Historique des messages enregistré en base de données
 - Support SQLite par défaut et PostgreSQL via `DATABASE_URL`
+- Création, liste et révocation des clés API
+- Authentification utilisateur avec mot de passe et clé de récupération
+- Activation/désactivation des inscriptions via le tableau de bord
+- Gestion des webhooks avec signature HMAC
+- Interface web administrateur intégrée
 
 ## Architecture du projet
 
@@ -37,25 +45,29 @@ PyWAGate/
 ├── schemas.py
 ├── whatsapp.py
 ├── requirements.txt
-├── data/                  # créé automatiquement si absent
+├── data/
 │   ├── sessions/
 │   └── openwa.db
-└── .env                   # optionnel, pour les variables d'environnement
+├── .env                  # optionnel
+├── .gitignore
+└── __pycache__/          # généré localement
 ```
 
 ## Fichiers clés
 
-- `main.py` : application FastAPI, routes API et dashboard web
-- `config.py` : chargement des variables d'environnement et paramètres globaux
-- `database.py` : initialisation des tables SQLite/PostgreSQL et accès aux données
-- `whatsapp.py` : logique des sessions WhatsApp, QR code, envoi et gestion des événements
-- `schemas.py` : modèles Pydantic pour les requêtes/réponses API
+- `main.py` : point d’entrée de l’application FastAPI, routes API et écran web d’administration
+- `config.py` : chargement des variables d’environnement et paramètres globaux du système
+- `database.py` : création des tables, persistance SQLite/PostgreSQL, gestion des sessions, messages, clés API, webhooks et utilisateurs
+- `whatsapp.py` : gestion des sessions WhatsApp, QR code, événements de connexion et envoi de messages
+- `schemas.py` : modèles Pydantic pour les requêtes et réponses API
+- `requirements.txt` : dépendances du projet
 
 ## Prérequis
 
 - Python 3.10 ou plus
-- pip
-- accès à internet pour télécharger les dépendances
+- `pip`
+- Accès réseau pour installer les dépendances
+- Un compte WhatsApp utilisable pour l’appairage QR
 
 ## Installation
 
@@ -64,16 +76,16 @@ git clone https://github.com/Odimba-Jeremy/PyWAGate.git
 cd PyWAGate
 python -m venv .venv
 source .venv/bin/activate   # Linux/macOS
-# ou sur Windows
+# ou sous Windows
 .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-## Variables d'environnement
+## Variables d’environnement
 
-Le projet charge automatiquement un fichier `.env` s'il est présent.
+Le projet charge automatiquement un fichier `.env` s’il est présent.
 
-Variables supportées :
+Exemple :
 
 ```env
 DATABASE_URL=postgresql://user:password@host:5432/dbname
@@ -89,8 +101,8 @@ OPENWA_WEBHOOK_SECRET=openwa-secret-key
 
 ### Comportement
 
-- Si `DATABASE_URL` est définie et commence par `postgres://` ou `postgresql://`, le projet utilise PostgreSQL.
-- Sinon, il utilise SQLite avec le fichier `data/openwa.db`.
+- Si `DATABASE_URL` est définie avec `postgres://` ou `postgresql://`, l’application utilise PostgreSQL.
+- Sinon, elle utilise SQLite et crée automatiquement le fichier `data/openwa.db`.
 
 ## Lancement
 
@@ -98,7 +110,7 @@ OPENWA_WEBHOOK_SECRET=openwa-secret-key
 python main.py
 ```
 
-Le serveur démarre ensuite sur :
+Le service démarre ensuite sur :
 
 - http://localhost:3000
 - Swagger UI : http://localhost:3000/docs
@@ -106,39 +118,40 @@ Le serveur démarre ensuite sur :
 
 ## Interface web
 
-La racine du projet affiche un dashboard interactif permettant de :
+L’application expose un dashboard intégré qui permet de :
 
 - démarrer une session WhatsApp
-- scanner le QR code
-- envoyer des messages
-- gérer les clés API
-- activer ou désactiver l'inscription
-- consulter l'historique des messages
+- afficher le QR code de connexion
+- envoyer un message texte
+- consulter l’historique des messages
+- générer des clés API
+- activer ou désactiver les inscriptions
+- gérer les paramètres administrateur
 
 ## API REST
 
 ### Authentification
 
-- `POST /api/auth/register` : création d'un compte utilisateur
-- `POST /api/auth/login` : connexion avec nom d'utilisateur + mot de passe ou clé API
-- `POST /api/auth/recover` : récupération du compte via la clé de récupération
-- `POST /api/auth/verify` : vérification d'une clé API
-- `GET /api/auth/status` : statut des inscriptions
+- `POST /api/auth/register` : créer un compte administrateur
+- `POST /api/auth/login` : connexion via mot de passe ou clé API
+- `POST /api/auth/recover` : réinitialiser le mot de passe via la clé de récupération
+- `POST /api/auth/verify` : vérifier une clé API ou une session
+- `GET /api/auth/status` : afficher le statut des inscriptions
 
-### Sessions
+### Sessions WhatsApp
 
 - `POST /api/sessions/start` : démarrer une session WhatsApp
 - `GET /api/sessions` : lister les sessions
-- `GET /api/sessions/{session_id}/status` : status d'une session
-- `GET /api/sessions/{session_id}/qr` : QR code d'une session
+- `GET /api/sessions/{session_id}/status` : obtenir le statut d’une session
+- `GET /api/sessions/{session_id}/qr` : récupérer le QR code d’une session
 - `DELETE /api/sessions/{session_id}` : arrêter et supprimer une session
 
 ### Messages
 
 - `POST /api/messages/send` : envoyer un message WhatsApp
-- `GET /api/messages` : historique des messages
+- `GET /api/messages` : récupérer l’historique des messages
 
-### API keys
+### Clés API
 
 - `POST /api/keys` : générer une clé API
 - `GET /api/keys` : lister les clés API
@@ -150,23 +163,13 @@ La racine du projet affiche un dashboard interactif permettant de :
 - `GET /api/webhooks` : lister les webhooks actifs
 - `DELETE /api/webhooks/{webhook_id}` : supprimer un webhook
 
-### Paramètres
+### Paramètres et sécurité
 
-- `POST /api/settings/toggle-registration` : activer ou désactiver les inscriptions
-
-## Authentification et sécurité
-
-Le projet utilise plusieurs mécanismes :
-
-- clé API maître via `OPENWA_API_KEY`
-- mot de passe administrateur via `ADMIN_PASSWORD`
-- stockage des comptes utilisateurs avec hash PBKDF2
-- clé de récupération générée lors de l'inscription
-- signature HMAC SHA256 sur les webhooks (`X-OpenWA-Signature-256`)
+- `POST /api/settings/toggle-registration` : autoriser ou bloquer les nouvelles inscriptions
 
 ## Base de données
 
-La base de données contient les tables suivantes :
+Le projet utilise les tables suivantes :
 
 - `sessions`
 - `messages`
@@ -175,30 +178,30 @@ La base de données contient les tables suivantes :
 - `users`
 - `settings`
 
-## Développement
+## Sécurité
 
-Pour développer localement :
+Le système intègre plusieurs mécanismes de sécurité :
 
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python main.py
-```
+- validation des clés API via `X-API-Key` ou header `Authorization`
+- mot de passe administrateur configurable via `ADMIN_PASSWORD`
+- stockage sécurisé des mots de passe avec PBKDF2
+- génération de clés de récupération `REC-XXXX-...`
+- signature HMAC SHA256 sur les webhooks
+- contrôle des inscriptions depuis l’interface administrateur
 
 ## Dépendances principales
 
-Le fichier `requirements.txt` contient :
+Le fichier `requirements.txt` contient notamment :
 
-- fastapi
-- uvicorn
-- pydantic
-- httpx
-- segno
-- neonize
-- psycopg[binary]
+- `fastapi`
+- `uvicorn`
+- `pydantic`
+- `httpx`
+- `segno`
+- `neonize`
+- `psycopg[binary]`
 
-## Exemple d'utilisation
+## Exemple d’utilisation
 
 ```python
 import requests
@@ -214,14 +217,34 @@ payload = {
     "message": "Bonjour depuis PyWAGate !"
 }
 
-response = requests.post("http://localhost:3000/api/messages/send", json=payload, headers=headers)
+response = requests.post(
+    "http://localhost:3000/api/messages/send",
+    json=payload,
+    headers=headers
+)
+
 print(response.json())
+```
+
+## Mode de développement
+
+Pour travailler en local :
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python main.py
 ```
 
 ## Licence
 
-Ce projet inclut un fichier `LICENSE` dans le dépôt. Consultez-le pour connaître les termes de licence officiels.
+Le projet contient un fichier `LICENSE` dans le dépôt. Veuillez le consulter pour connaître les conditions d’utilisation officielles.
 
-## Notes
+## Remarque finale
 
-PyWAGate est un projet orienté gateway WhatsApp avec administration locale et API sécurisée. Il est conçu pour être étendu facilement selon vos besoins métier (CRM, automatisation, bots, etc.).
+PyWAGate est un projet orienté gateway WhatsApp, API REST et tableau de bord d’administration. Il est conçu pour être extensible selon les besoins métier, que ce soit pour une automatisation commerciale, un système de messagerie, un CRM, un chatbot, ou une passerelle d’intégration WhatsApp.
+
+Merci d’utiliser PyWAGate.
+
+Développé par Jeremih JR Odimba (jokair).
