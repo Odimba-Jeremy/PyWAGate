@@ -1,544 +1,1008 @@
-PyWAGate
+# 📖 PyWAGate — Documentation Complète
 
-"Python" (https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
-"FastAPI" (https://img.shields.io/badge/FastAPI-005571?style=for-the-badge&logo=fastapi&logoColor=white)
-"Uvicorn" (https://img.shields.io/badge/Uvicorn-ASGI-499848?style=for-the-badge)
-"Pydantic" (https://img.shields.io/badge/Pydantic-E92063?style=for-the-badge&logo=pydantic&logoColor=white)
-"SQLite" (https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
-"PostgreSQL" (https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white)
-"License" (https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
-"Status" (https://img.shields.io/badge/Status-Experimental-orange?style=for-the-badge)
+<div align="center">
 
-"GitHub stars" (https://img.shields.io/github/stars/Odimba-Jeremy/PyWAGate?style=social)
-"GitHub forks" (https://img.shields.io/github/forks/Odimba-Jeremy/PyWAGate?style=social)
-"GitHub issues" (https://img.shields.io/github/issues/Odimba-Jeremy/PyWAGate?style=social)
-"GitHub last commit" (https://img.shields.io/github/last-commit/Odimba-Jeremy/PyWAGate?style=social)
+![PyWAGate](https://img.shields.io/badge/PyWAGate-⚡_WhatsApp_Gateway-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.143+-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-336791?style=for-the-badge&logo=postgresql&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)
 
-PyWAGate est une passerelle WhatsApp développée en Python avec FastAPI. Elle permet de gérer des sessions WhatsApp, d'envoyer des messages, de consulter l'historique, de gérer des clés API et de configurer des webhooks depuis une API REST et un tableau de bord web.
+**Gateway WhatsApp API auto-hébergé, open source et sécurisé.**
 
-Le projet utilise un système de connexion par QR code similaire à celui de WhatsApp Web.
+*Envoyez et recevez des messages WhatsApp depuis n'importe quelle application via une API REST simple.*
 
-«Statut : projet expérimental. Avant toute utilisation en production, vérifiez la sécurité, la stabilité des sessions et la compatibilité avec les règles applicables à WhatsApp.»
+[Démarrage rapide](#-démarrage-rapide) · [API Reference](#-api-reference) · [Déploiement](#-déploiement) · [Sécurité](#-sécurité)
+
+</div>
 
 ---
 
-📑 Sommaire
+## 📑 Table des matières
 
-- "Auteur" (#-auteur)
-- "Fonctionnalités" (#-fonctionnalités)
-- "Technologies utilisées" (#-technologies-utilisées)
-- "Structure du projet" (#-structure-du-projet)
-- "Prérequis" (#-prérequis)
-- "Installation" (#-installation)
-- "Configuration" (#-configuration)
-- "Lancement" (#-lancement)
-- "API" (#-api)
-- "Exemple d'envoi d'un message" (#-exemple-denvoi-dun-message)
-- "Base de données" (#-base-de-données)
-- "Sécurité" (#-sécurité)
-- "À propos de la connexion WhatsApp" (#-à-propos-de-la-connexion-whatsapp)
-- "Tests et vérifications" (#-tests-et-vérifications)
-- "Dépannage" (#-dépannage)
-- "Licence" (#-licence)
-- "Contributions" (#-contributions)
-- "Développé par" (#-développé-par)
-
----
-
-👨‍💻 Auteur
-
-Jeremih JR Odimba (Jokair)
-
-Structure : Neptune Code
-
-""GitHub" (https://img.shields.io/badge/GitHub-Odimba--Jeremy-181717?style=flat-square&logo=github&logoColor=white)" (https://github.com/Odimba-Jeremy)
-""Repository" (https://img.shields.io/badge/Repository-PyWAGate-181717?style=flat-square&logo=github&logoColor=white)" (https://github.com/Odimba-Jeremy/PyWAGate)
+- [Présentation](#-présentation)
+- [Architecture](#-architecture)
+- [Prérequis](#-prérequis)
+- [Démarrage rapide](#-démarrage-rapide)
+- [Configuration](#-configuration)
+- [Authentification & Sécurité](#-authentification--sécurité)
+- [API Reference](#-api-reference)
+  - [Authentification](#auth---authentification)
+  - [Sessions WhatsApp](#sessions---gestion-whatsapp)
+  - [Messages](#messages---envoi--historique)
+  - [Clés API](#api-keys---gestion-des-clés)
+  - [Paramètres](#settings---paramètres)
+  - [Webhooks](#webhooks---notifications)
+- [Dashboard Web](#-dashboard-web)
+- [Déploiement](#-déploiement)
+- [Exemples d'intégration](#-exemples-dintégration)
+- [Dépannage](#-dépannage)
+- [Licence](#-licence)
 
 ---
 
-✨ Fonctionnalités
+## 🎯 Présentation
 
-Badge| Fonctionnalité
-"QR Code" (https://img.shields.io/badge/QR%20Code-25D366?style=flat-square)| Connexion à WhatsApp par QR code.
-"Sessions" (https://img.shields.io/badge/Sessions-25D366?style=flat-square)| Gestion des sessions WhatsApp.
-"Messages" (https://img.shields.io/badge/Messages-25D366?style=flat-square)| Envoi de messages par API.
-"Historique" (https://img.shields.io/badge/Historique-25D366?style=flat-square)| Consultation de l'historique des messages.
-"Clés API" (https://img.shields.io/badge/Cl%C3%A9s%20API-25D366?style=flat-square)| Création, consultation et révocation de clés API.
-"Utilisateurs" (https://img.shields.io/badge/Utilisateurs-25D366?style=flat-square)| Inscription et authentification des utilisateurs.
-"Récupération" (https://img.shields.io/badge/R%C3%A9cup%C3%A9ration-25D366?style=flat-square)| Gestion de la récupération de compte.
-"Webhooks" (https://img.shields.io/badge/Webhooks-25D366?style=flat-square)| Création et gestion de webhooks.
-"HMAC" (https://img.shields.io/badge/HMAC--SHA256-25D366?style=flat-square)| Signature HMAC-SHA256 des événements envoyés aux webhooks.
-"Paramètres" (https://img.shields.io/badge/Param%C3%A8tres-25D366?style=flat-square)| Activation ou désactivation des inscriptions.
-"Dashboard" (https://img.shields.io/badge/Dashboard-25D366?style=flat-square)| Tableau de bord web pour gérer les fonctionnalités disponibles.
-"Swagger" (https://img.shields.io/badge/Swagger-85EA2D?style=flat-square&logo=swagger&logoColor=black)| Documentation interactive de l'API avec Swagger.
-"Base de données" (https://img.shields.io/badge/Base%20de%20donn%C3%A9es-25D366?style=flat-square)| Stockage des données avec SQLite ou PostgreSQL, selon la configuration.
-"Health" (https://img.shields.io/badge/Health-25D366?style=flat-square)| Endpoint de vérification de l'état du service.
+**PyWAGate** (Python WhatsApp Gateway) est une passerelle API REST qui permet d'intégrer WhatsApp dans n'importe quelle application. Basé sur la librairie [neonize](https://github.com/krypton-byte/neonize) (protocole WhatsApp Web), il offre :
 
----
+- ⚡ **API REST complète** — Envoi de messages, gestion de sessions, webhooks
+- 📱 **Connexion QR Code** — Scannez et connectez WhatsApp en 10 secondes
+- 🔑 **Système de clés API** — Générez des clés dédiées par application
+- 🛡️ **Auth complète** — Inscription, connexion, récupération, verrouillage
+- 🐘 **PostgreSQL** — Stockage fiable sur Neon.tech (gratuit)
+- ☁️ **Déploiement cloud** — Prêt pour Render.com, Railway, VPS
+- 📊 **Dashboard Web** — Interface intégrée pour tout gérer visuellement
 
-🧰 Technologies utilisées
+### Pourquoi PyWAGate ?
 
-Technologie| Utilisation
-"Python" (https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)| Langage principal
-"FastAPI" (https://img.shields.io/badge/FastAPI-005571?style=flat-square&logo=fastapi&logoColor=white)| Création de l'API REST
-"Uvicorn" (https://img.shields.io/badge/Uvicorn-499848?style=flat-square)| Serveur ASGI
-"Pydantic" (https://img.shields.io/badge/Pydantic-E92063?style=flat-square&logo=pydantic&logoColor=white)| Validation des données
-"HTTPX" (https://img.shields.io/badge/HTTPX-2C5BB4?style=flat-square)| Requêtes HTTP
-"Segno" (https://img.shields.io/badge/Segno-000000?style=flat-square)| Génération de QR codes
-"Neonize" (https://img.shields.io/badge/Neonize-25D366?style=flat-square&logo=whatsapp&logoColor=white)| Intégration WhatsApp utilisée par le projet
-"SQLite" (https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)| Base de données locale
-"PostgreSQL" (https://img.shields.io/badge/PostgreSQL-316192?style=flat-square&logo=postgresql&logoColor=white)| Base de données distante
-"psycopg" (https://img.shields.io/badge/psycopg-316192?style=flat-square)| Connexion à PostgreSQL
-
-Les dépendances exactes sont définies dans "requirements.txt".
+| Fonctionnalité | PyWAGate | Solutions payantes |
+|---|:---:|:---:|
+| Coût | **Gratuit** | \$0.05+ / message |
+| Open source | ✅ | ❌ |
+| Auto-hébergé | ✅ | ❌ |
+| Contrôle des données | ✅ Total | ❌ Cloud tiers |
+| Clés API dédiées | ✅ | ⚠️ Limité |
+| Dashboard intégré | ✅ | ⚠️ Payant |
 
 ---
 
-📁 Structure du projet
+## 🏗 Architecture
 
+```
 PyWAGate/
-├── README.md
-├── LICENSE
-├── main.py
-├── config.py
-├── database.py
-├── schemas.py
-├── whatsapp.py
-├── requirements.txt
-├── .env.example
-├── .gitignore
-└── data/
-    └── sessions/
+├── main.py          # Application FastAPI, routes, dashboard HTML
+├── whatsapp.py      # Moteur WhatsApp (neonize), session manager
+├── database.py      # ORM PostgreSQL/SQLite, CRUD, auth, settings
+├── config.py        # Variables d'environnement
+├── schemas.py       # Modèles Pydantic v2
+├── requirements.txt # Dépendances Python
+├── render.yaml      # Blueprint Render.com
+├── Procfile         # Commande de démarrage PaaS
+└── README.md        # Documentation
+```
 
-Description des fichiers
+### Diagramme de flux
 
-Fichier| Rôle
-"main.py"| Application FastAPI et routes de l'API.
-"config.py"| Paramètres de configuration du service.
-"database.py"| Accès à la base de données.
-"schemas.py"| Schémas et validation des données.
-"whatsapp.py"| Gestion de l'intégration WhatsApp.
-"requirements.txt"| Dépendances Python.
-".env.example"| Exemple de configuration.
-".gitignore"| Fichiers et données à exclure de Git.
-"data/"| Répertoire destiné aux données locales et aux sessions, selon la configuration.
+```
+┌──────────────┐       HTTPS/REST        ┌──────────────┐
+│  Votre App   │ ────────────────────────▸│   PyWAGate   │
+│  (Client)    │◂────────────────────────── (FastAPI)    │
+└──────────────┘    JSON + API Key        └──────┬───────┘
+                                                 │
+                                    ┌────────────┼────────────┐
+                                    ▼            ▼            ▼
+                              ┌──────────┐ ┌──────────┐ ┌──────────┐
+                              │ WhatsApp │ │ Neon     │ │ Webhooks │
+                              │  (QR)    │ │ Postgres │ │ (HTTP)   │
+                              └──────────┘ └──────────┘ └──────────┘
+```
 
-La structure réelle peut évoluer avec les versions du projet.
+### Stack technique
 
----
-
-📋 Prérequis
-
-Avant l'installation, assurez-vous de disposer de :
-
-- Python 3.10 ou une version compatible avec les dépendances du projet.
-- Git.
-- pip.
-- Une connexion Internet.
-- Un téléphone permettant de scanner le QR code WhatsApp.
-
-Pour utiliser PostgreSQL, vous devez également disposer d'une base de données accessible.
+| Composant | Technologie |
+|---|---|
+| Framework | FastAPI 0.143+ |
+| Serveur ASGI | Uvicorn |
+| WhatsApp Engine | neonize (protocole WhatsApp Web) |
+| Base de données | PostgreSQL (Neon.tech) / SQLite (fallback) |
+| ORM | psycopg 3 (PostgreSQL) / sqlite3 |
+| Validation | Pydantic v2 |
+| HTTP Client | httpx |
+| Auth | PBKDF2-SHA256 + clés API |
 
 ---
 
-🚀 Installation
+## 📋 Prérequis
 
-1. Cloner le dépôt
+- **Python** 3.10 ou supérieur
+- **Un numéro WhatsApp** actif
+- **PostgreSQL** (recommandé : [Neon.tech](https://neon.tech) — gratuit)
+- **Git** (optionnel)
 
+---
+
+## 🚀 Démarrage rapide
+
+### 1. Cloner le projet
+
+```bash
 git clone https://github.com/Odimba-Jeremy/PyWAGate.git
-
-2. Entrer dans le répertoire
-
 cd PyWAGate
+```
 
-3. Créer un environnement virtuel
+### 2. Installer les dépendances
 
-python -m venv venv
-
-Sous Linux ou Termux :
-
-source venv/bin/activate
-
-Sous Windows :
-
-venv\Scripts\activate
-
-4. Installer les dépendances
-
-pip install --upgrade pip
+```bash
 pip install -r requirements.txt
+```
+
+### 3. Configurer l'environnement
+
+Créez un fichier `.env` à la racine :
+
+```env
+# Base de données PostgreSQL (Neon.tech)
+DATABASE_URL=postgresql://user:password@host/dbname?sslmode=require
+
+# Clé API maître (générée aléatoirement)
+OPENWA_API_KEY=votre_cle_secrete_ici
+
+# Mot de passe administrateur
+ADMIN_PASSWORD=votre_mot_de_passe_admin
+
+# Secret webhook (optionnel)
+OPENWA_WEBHOOK_SECRET=votre_secret_webhook
+
+# Port (défaut: 3000)
+PORT=3000
+```
+
+> **💡 Générer une clé aléatoire :**
+> ```bash
+> python -c "import secrets; print(secrets.token_hex(16))"
+> ```
+
+### 4. Lancer le serveur
+
+```bash
+uvicorn main:app --host 0.0.0.0 --port 3000
+```
+
+### 5. Ouvrir le Dashboard
+
+Rendez-vous sur `http://localhost:3000` dans votre navigateur.
+
+### 6. Créer un compte et connecter WhatsApp
+
+1. **Créer un compte** sur l'écran de connexion
+2. **Sauvegarder la clé de récupération** affichée (format `REC-XXXX-XXXX-XXXX-XXXX`)
+3. **Démarrer une session** WhatsApp
+4. **Scanner le QR Code** avec votre téléphone (WhatsApp → Appareils liés)
+5. ✅ Prêt à envoyer des messages !
 
 ---
 
-⚙️ Configuration
+## ⚙️ Configuration
 
-Le projet utilise des variables d'environnement pour configurer le service.
+### Variables d'environnement
 
-Si la configuration de votre version le prévoit, créez un fichier ".env" à partir de ".env.example".
+| Variable | Obligatoire | Défaut | Description |
+|---|:---:|---|---|
+| `DATABASE_URL` | ✅ | — | URL de connexion PostgreSQL |
+| `OPENWA_API_KEY` | ✅ | — | Clé API maître (accès admin complet) |
+| `ADMIN_PASSWORD` | ❌ | `admin` | Mot de passe de connexion admin |
+| `OPENWA_WEBHOOK_SECRET` | ❌ | — | Secret pour signer les webhooks |
+| `PORT` | ❌ | `3000` | Port du serveur HTTP |
 
-Exemple de configuration
+### Base de données
 
-DATABASE_URL=
-OPENWA_DATA_DIR=./data
-OPENWA_DB_NAME=openwa.db
-OPENWA_HOST=127.0.0.1
-OPENWA_PORT=3000
-OPENWA_DEBUG=false
-OPENWA_API_KEY=
-ADMIN_PASSWORD=
-OPENWA_WEBHOOK_SECRET=
+PyWAGate supporte deux backends :
 
-«Important : les noms exacts des variables doivent correspondre à ceux utilisés dans "config.py". Les variables non prises en charge par le code ne seront pas automatiquement appliquées.»
+| Backend | Quand l'utiliser |
+|---|---|
+| **PostgreSQL** (Neon.tech) | Production — recommandé |
+| **SQLite** | Développement local, tests |
 
-Configuration de la base de données
+Si `DATABASE_URL` est défini et commence par `postgresql://`, PostgreSQL est utilisé. Sinon, SQLite est utilisé automatiquement avec un fichier `pywagate.db`.
 
-SQLite
+### Tables créées automatiquement
 
-Pour une installation locale, le projet peut utiliser une base SQLite si cette option est prise en charge par la configuration actuelle.
-
-Exemple de fichier :
-
-data/openwa.db
-
-PostgreSQL
-
-Pour une base PostgreSQL, renseignez l'URL de connexion attendue par l'application :
-
-DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DATABASE
-
-Remplacez les valeurs d'exemple par celles de votre propre base de données.
-
-🔐 Sécurité des variables d'environnement
-
-- Ne publiez jamais votre fichier ".env".
-- Ne placez aucune véritable clé API ou aucun mot de passe dans le dépôt Git.
-- Utilisez un mot de passe administrateur long et unique.
-- Générez un secret aléatoire robuste pour les signatures des webhooks.
-- Vérifiez que ".env", les bases de données locales et les sessions WhatsApp sont exclus de Git.
-- N'activez pas le mode debug sur un service accessible publiquement.
+| Table | Description |
+|---|---|
+| `sessions` | État des sessions WhatsApp |
+| `messages` | Historique des messages envoyés/reçus |
+| `webhooks` | URLs de webhook enregistrées |
+| `api_keys` | Clés API générées (`pwg_...`) |
+| `users` | Comptes utilisateurs (hash + salt) |
+| `settings` | Paramètres clé-valeur (ex: `allow_registration`) |
 
 ---
 
-▶️ Lancement
+## 🔐 Authentification & Sécurité
 
-Depuis le répertoire du projet, exécutez :
+### Méthodes d'authentification
 
-python main.py
+PyWAGate supporte **3 méthodes** pour s'authentifier sur l'API :
 
-Cette commande suppose que "main.py" contient le mécanisme de démarrage du serveur.
+#### 1. Header `X-API-Key`
+```http
+X-API-Key: pwg_votre_cle_api
+```
 
-Si l'application expose un objet FastAPI nommé "app" dans "main.py", vous pouvez également utiliser Uvicorn :
+#### 2. Header `Authorization: Bearer`
+```http
+Authorization: Bearer pwg_votre_cle_api
+```
 
-uvicorn main:app --host 127.0.0.1 --port 3000
+#### 3. Query parameter
+```
+GET /api/sessions?api_key=pwg_votre_cle_api
+```
 
-Adaptez la commande au nom réel de l'objet et aux paramètres de votre configuration.
+### Types de clés acceptées
 
-Accès au service
+| Type | Format | Priorité | Description |
+|---|---|:---:|---|
+| Clé maître | Définie dans `.env` | 1 | `OPENWA_API_KEY` — accès total |
+| Mot de passe admin | Définie dans `.env` | 2 | `ADMIN_PASSWORD` — accès dashboard |
+| Clé API générée | `pwg_` + 40 hex chars | 3 | Générée depuis le dashboard |
+| Clé de récupération | `REC-XXXX-XXXX-XXXX-XXXX` | 4 | Pour récupérer un compte |
 
-Si le serveur écoute sur le port "3000" :
+### Flux d'authentification
 
-Ressource| Adresse locale
-Tableau de bord| "http://127.0.0.1:3000/"
-Documentation Swagger| "http://127.0.0.1:3000/docs"
-Vérification de santé| "http://127.0.0.1:3000/health"
+```
+Requête entrante
+    │
+    ├── X-API-Key header ?
+    ├── Authorization: Bearer header ?
+    └── ?api_key= query param ?
+            │
+            ▼
+    ┌─────────────────────┐
+    │   validate_key()    │
+    │                     │
+    │  1. == OPENWA_API_KEY ? → ✅ Admin
+    │  2. == ADMIN_PASSWORD ? → ✅ Admin
+    │  3. Existe dans api_keys DB ? → ✅ OK
+    │  4. == recovery_key d'un user ? → ✅ OK
+    │  5. Aucun match → ❌ 401
+    └─────────────────────┘
+```
 
-Ces adresses supposent que les routes correspondantes sont activées dans votre version.
+### Hashage des mots de passe
 
----
+- Algorithme : **PBKDF2-SHA256**
+- Salt : **16 bytes aléatoires** (unique par utilisateur)
+- Itérations : **100 000**
+- Stockage : `salt_hex:hash_hex`
 
-📡 API
+### Contrôle des inscriptions
 
-Les routes suivantes décrivent les fonctionnalités prévues par le projet. Les méthodes HTTP, les paramètres et les permissions exactes doivent être vérifiés dans la documentation Swagger de l'instance exécutée.
-
-🔐 Authentification
-
-"Authentification" (https://img.shields.io/badge/Authentification-005571?style=flat-square)
-
-Fonction| Route
-Inscription| "/api/auth/register"
-Connexion| "/api/auth/login"
-Récupération de compte| "/api/auth/recover"
-Vérification| "/api/auth/verify"
-État de l'authentification| "/api/auth/status"
-
-📱 Sessions WhatsApp
-
-"Sessions WhatsApp" (https://img.shields.io/badge/Sessions-25D366?style=flat-square&logo=whatsapp&logoColor=white)
-
-Fonction| Route
-Démarrer une session| "/api/sessions/start"
-Lister les sessions| "/api/sessions"
-Consulter l'état d'une session| "/api/sessions/status"
-Obtenir le QR code| "/api/sessions/qr"
-Supprimer une session| "/api/sessions/{session_id}"
-
-💬 Messages
-
-"Messages" (https://img.shields.io/badge/Messages-25D366?style=flat-square)
-
-Fonction| Route
-Envoyer un message| "/api/messages/send"
-Consulter les messages| "/api/messages"
-
-🔑 Clés API
-
-"Clés API" (https://img.shields.io/badge/Cl%C3%A9s%20API-25D366?style=flat-square)
-
-Fonction| Route
-Créer une clé API| "/api/keys"
-Lister les clés API| "/api/keys"
-Révoquer une clé API| "/api/keys/{key_id}"
-
-🪝 Webhooks
-
-"Webhooks" (https://img.shields.io/badge/Webhooks-25D366?style=flat-square)
-
-Fonction| Route
-Créer un webhook| "/api/webhooks"
-Lister les webhooks| "/api/webhooks"
-Supprimer un webhook| "/api/webhooks/{webhook_id}"
-
-⚙️ Paramètres
-
-"Paramètres" (https://img.shields.io/badge/Paramètres-25D366?style=flat-square)
-
-La gestion des inscriptions peut également être disponible via une route dédiée permettant d'autoriser ou de bloquer les nouvelles inscriptions.
-
-Pour connaître la route exacte, les méthodes HTTP et les permissions nécessaires, consultez la documentation interactive :
-
-"/docs"
+L'administrateur peut **désactiver les inscriptions** depuis le Dashboard. Quand désactivé :
+- Les nouveaux comptes sont **rejetés** (HTTP 403)
+- Les comptes existants fonctionnent normalement
+- L'admin peut réactiver à tout moment
+- Par défaut : **inscriptions fermées** si au moins 1 utilisateur existe
 
 ---
 
-💻 Exemple d'envoi d'un message
+## 📡 API Reference
 
-L'exemple suivant illustre un appel à l'endpoint d'envoi de messages.
+**Base URL :** `https://pywagate.onrender.com`
 
-Vérifiez le format attendu par votre version avant de l'utiliser.
+> Toutes les routes `/api/*` nécessitent une authentification sauf les routes `/api/auth/*`.
 
-import httpx
+---
 
-API_URL = "http://127.0.0.1:3000"
-API_KEY = "VOTRE_CLE_API"
+### Auth — Authentification
 
-payload = {
-    "session_id": "default",
-    "to": "243XXXXXXXXX",
-    "message": "Bonjour ! Message envoyé avec PyWAGate."
+#### `POST /api/auth/register`
+
+Créer un nouveau compte utilisateur.
+
+**Corps de la requête :**
+```json
+{
+  "username": "mon_user",
+  "email": "user@example.com",
+  "password": "mot_de_passe_securise"
 }
+```
 
-headers = {
-    "X-API-Key": API_KEY,
-    "Content-Type": "application/json"
+**Réponse (200) :**
+```json
+{
+  "success": true,
+  "message": "Compte créé avec succès",
+  "recovery_key": "REC-A1B2-C3D4-E5F6-G7H8",
+  "api_key": "pwg_abc123..."
 }
+```
 
-response = httpx.post(
-    f"{API_URL}/api/messages/send",
-    json=payload,
-    headers=headers,
-    timeout=30
+**Erreurs :**
+| Code | Raison |
+|---|---|
+| 403 | Inscriptions désactivées |
+| 409 | Nom d'utilisateur ou email déjà pris |
+
+> ⚠️ **Important** : Sauvegardez la `recovery_key` ! Elle est affichée **une seule fois** et permet de récupérer votre compte.
+
+---
+
+#### `POST /api/auth/login`
+
+Se connecter à un compte existant.
+
+**Corps de la requête :**
+```json
+{
+  "username": "mon_user",
+  "password": "mot_de_passe"
+}
+```
+
+**Réponse (200) :**
+```json
+{
+  "success": true,
+  "message": "Connexion réussie",
+  "user": {
+    "id": 1,
+    "username": "mon_user",
+    "email": "user@example.com",
+    "role": "admin"
+  },
+  "api_key": "pwg_abc123..."
+}
+```
+
+**Méthodes de connexion alternatives :**
+- Utiliser une **clé API** comme `username` (laisser `password` vide)
+- Utiliser le **ADMIN_PASSWORD** comme `username`
+
+---
+
+#### `POST /api/auth/recover`
+
+Récupérer un compte avec la clé de récupération.
+
+**Corps de la requête :**
+```json
+{
+  "username": "mon_user",
+  "recovery_key": "REC-A1B2-C3D4-E5F6-G7H8",
+  "new_password": "nouveau_mot_de_passe"
+}
+```
+
+**Réponse (200) :**
+```json
+{
+  "success": true,
+  "message": "Mot de passe réinitialisé avec succès"
+}
+```
+
+---
+
+#### `GET /api/auth/verify`
+
+Vérifier la validité d'une clé API.
+
+**Headers :**
+```http
+X-API-Key: pwg_votre_cle
+```
+
+**Réponse (200) :**
+```json
+{
+  "valid": true,
+  "type": "api_key"
+}
+```
+
+---
+
+#### `GET /api/auth/status`
+
+Vérifier le statut d'authentification et les infos du serveur.
+
+**Réponse (200) :**
+```json
+{
+  "authenticated": true,
+  "server": "pywa-gateway",
+  "version": "1.0.0"
+}
+```
+
+---
+
+### Sessions — Gestion WhatsApp
+
+#### `GET /api/sessions` 🔒
+
+Lister toutes les sessions WhatsApp.
+
+**Réponse (200) :**
+```json
+{
+  "sessions": [
+    {
+      "id": "default",
+      "status": "CONNECTED",
+      "phone": "243979462270",
+      "name": "Jeremy"
+    }
+  ]
+}
+```
+
+---
+
+#### `POST /api/sessions/start` 🔒
+
+Démarrer une nouvelle session WhatsApp.
+
+**Corps de la requête :**
+```json
+{
+  "session_id": "default"
+}
+```
+
+**Réponse (200) :**
+```json
+{
+  "success": true,
+  "message": "Session démarrée",
+  "session_id": "default"
+}
+```
+
+---
+
+#### `GET /api/sessions/{session_id}/qr` 🔒
+
+Obtenir le QR Code pour connecter WhatsApp.
+
+**Réponse (200) :**
+```json
+{
+  "qr": "data:image/png;base64,iVBOR...",
+  "status": "SCAN_QR"
+}
+```
+
+---
+
+#### `DELETE /api/sessions/{session_id}` 🔒
+
+Arrêter et supprimer une session WhatsApp.
+
+**Réponse (200) :**
+```json
+{
+  "success": true,
+  "message": "Session supprimée"
+}
+```
+
+---
+
+### Messages — Envoi & Historique
+
+#### `POST /api/messages/send` 🔒
+
+Envoyer un message WhatsApp.
+
+**Corps de la requête :**
+```json
+{
+  "session_id": "default",
+  "to": "243974336700",
+  "message": "Bonjour depuis PyWAGate ! ⚡"
+}
+```
+
+| Champ | Type | Obligatoire | Description |
+|---|---|:---:|---|
+| `session_id` | string | ❌ | ID de session (défaut: `default`) |
+| `to` | string | ✅ | Numéro au format international (sans `+`) |
+| `message` | string | ✅ | Contenu du message texte |
+
+**Réponse (200) :**
+```json
+{
+  "success": true,
+  "message": "Message envoyé",
+  "data": {
+    "id": "95ae2e7f-a018-4ae5-8c66-40f1fe99cf5f",
+    "status": "SENT",
+    "to": "243974336700"
+  }
+}
+```
+
+**Erreurs :**
+| Code | Raison |
+|---|---|
+| 400 | Session non connectée ou numéro invalide |
+| 401 | Clé API invalide |
+| 500 | Erreur interne WhatsApp |
+
+---
+
+#### `GET /api/messages` 🔒
+
+Récupérer l'historique des messages.
+
+**Paramètres query :**
+| Param | Type | Défaut | Description |
+|---|---|---|---|
+| `session_id` | string | `default` | Filtrer par session |
+| `limit` | int | `50` | Nombre max de messages |
+| `offset` | int | `0` | Pagination |
+
+**Réponse (200) :**
+```json
+{
+  "messages": [
+    {
+      "id": "95ae2e7f-...",
+      "session_id": "default",
+      "to": "243974336700",
+      "message": "Bonjour depuis PyWAGate !",
+      "status": "SENT",
+      "created_at": "2026-10-11T17:35:00Z"
+    }
+  ],
+  "total": 42
+}
+```
+
+---
+
+### API Keys — Gestion des clés
+
+#### `POST /api/keys/create` 🔒
+
+Générer une nouvelle clé API.
+
+**Corps de la requête :**
+```json
+{
+  "name": "Mon App Mobile"
+}
+```
+
+**Réponse (200) :**
+```json
+{
+  "success": true,
+  "api_key": "pwg_1630b943bada2e5e7d197bb541118333aa67bf0b",
+  "name": "Mon App Mobile"
+}
+```
+
+---
+
+#### `GET /api/keys` 🔒
+
+Lister toutes les clés API.
+
+**Réponse (200) :**
+```json
+{
+  "keys": [
+    {
+      "id": 1,
+      "name": "Mon App Mobile",
+      "key": "pwg_1630...f0b",
+      "created_at": "2026-10-11T15:30:00Z",
+      "active": true
+    }
+  ]
+}
+```
+
+---
+
+#### `DELETE /api/keys/{key_id}` 🔒
+
+Révoquer une clé API.
+
+**Réponse (200) :**
+```json
+{
+  "success": true,
+  "message": "Clé API révoquée"
+}
+```
+
+---
+
+### Settings — Paramètres
+
+#### `GET /api/settings/registration-status`
+
+Vérifier si les inscriptions sont ouvertes.
+
+**Réponse (200) :**
+```json
+{
+  "allowed": false,
+  "user_count": 1
+}
+```
+
+---
+
+#### `POST /api/settings/toggle-registration` 🔒
+
+Activer/désactiver les inscriptions.
+
+**Corps de la requête :**
+```json
+{
+  "enabled": true
+}
+```
+
+**Réponse (200) :**
+```json
+{
+  "success": true,
+  "registration_allowed": true
+}
+```
+
+---
+
+### Webhooks — Notifications
+
+#### `POST /api/webhooks` 🔒
+
+Enregistrer une URL de webhook.
+
+**Corps de la requête :**
+```json
+{
+  "url": "https://votre-app.com/webhook",
+  "events": ["message.received", "message.sent", "session.connected"]
+}
+```
+
+**Réponse (200) :**
+```json
+{
+  "success": true,
+  "webhook_id": "wh_abc123"
+}
+```
+
+---
+
+#### `GET /api/webhooks` 🔒
+
+Lister les webhooks enregistrés.
+
+---
+
+#### `DELETE /api/webhooks/{webhook_id}` 🔒
+
+Supprimer un webhook.
+
+---
+
+### Utilitaires
+
+#### `GET /health`
+
+Health check du service (pas d'auth requise).
+
+**Réponse (200) :**
+```json
+{
+  "status": "ok",
+  "service": "pywa-gateway",
+  "database": "neon-postgres",
+  "version": "1.0.0"
+}
+```
+
+#### `GET /`
+
+Affiche le Dashboard Web (interface HTML).
+
+---
+
+## 🖥 Dashboard Web
+
+PyWAGate inclut un **Dashboard Web complet** accessible à la racine du serveur.
+
+### Écran de connexion
+
+L'écran de connexion dispose de **3 onglets** :
+
+| Onglet | Fonction |
+|---|---|
+| **Connexion** | Login avec username + password ou clé API |
+| **Créer un compte** | Inscription (si autorisée par l'admin) |
+| **Récupération** | Réinitialisation du mot de passe via clé de récupération |
+
+### Sections du Dashboard
+
+| Section | Description |
+|---|---|
+| 📱 **WhatsApp QR** | Démarrer une session et scanner le QR Code |
+| 💬 **Testeur de messages** | Envoyer un message de test depuis l'interface |
+| 🔑 **Clés API** | Générer, copier et révoquer des clés |
+| 🔒 **Inscriptions** | Activer/désactiver les nouvelles inscriptions |
+| 📊 **Historique** | Consulter les messages envoyés |
+| 👤 **Utilisateur** | Badge utilisateur connecté + bouton déconnexion |
+
+---
+
+## ☁️ Déploiement
+
+### Render.com (recommandé)
+
+#### 1. Préparer le repo GitHub
+
+Assurez-vous que tous les fichiers sont à la **racine** du repo :
+```
+main.py, database.py, whatsapp.py, config.py, schemas.py,
+requirements.txt, render.yaml, Procfile
+```
+
+#### 2. Créer un Web Service sur Render
+
+1. Allez sur [render.com](https://render.com) → **New** → **Web Service**
+2. Connectez votre repo GitHub
+3. Configurez :
+
+| Paramètre | Valeur |
+|---|---|
+| **Runtime** | Python |
+| **Build Command** | `pip install -r requirements.txt` |
+| **Start Command** | `uvicorn main:app --host 0.0.0.0 --port $PORT` |
+
+#### 3. Variables d'environnement
+
+Dans Render Dashboard → **Environment** :
+
+```
+DATABASE_URL = postgresql://...@neon.tech/neondb?sslmode=require
+OPENWA_API_KEY = votre_cle_secrete
+ADMIN_PASSWORD = votre_mot_de_passe
+```
+
+#### 4. Déployer
+
+Render déploie automatiquement à chaque `git push`. URL : `https://votre-app.onrender.com`
+
+### render.yaml (Blueprint)
+
+```yaml
+services:
+  - type: web
+    name: pywagate
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: OPENWA_API_KEY
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+```
+
+### Railway / Heroku / VPS
+
+```bash
+# Procfile
+web: uvicorn main:app --host 0.0.0.0 --port $PORT
+```
+
+### Docker (optionnel)
+
+```dockerfile
+FROM python:3.13-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+EXPOSE 3000
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "3000"]
+```
+
+---
+
+## 💡 Exemples d'intégration
+
+### Python
+
+```python
+import requests
+
+API_URL = "https://pywagate.onrender.com"
+API_KEY = "pwg_votre_cle_api"
+
+headers = {"X-API-Key": API_KEY}
+
+# Envoyer un message
+response = requests.post(f"{API_URL}/api/messages/send",
+    json={
+        "to": "243974336700",
+        "message": "Commande #1234 confirmée ✅"
+    },
+    headers=headers
 )
+print(response.json())
+# → {"success": true, "data": {"id": "...", "status": "SENT"}}
+```
 
-print("Statut :", response.status_code)
-print("Réponse :", response.text)
+### JavaScript / Node.js
 
-Remplacez :
+```javascript
+const API_URL = "https://pywagate.onrender.com";
+const API_KEY = "pwg_votre_cle_api";
 
-- "VOTRE_CLE_API" par une clé API valide.
-- "243XXXXXXXXX" par le numéro du destinataire au format international attendu par l'application.
-- "default" par l'identifiant d'une session existante, si nécessaire.
+const response = await fetch(`${API_URL}/api/messages/send`, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    "X-API-Key": API_KEY,
+  },
+  body: JSON.stringify({
+    to: "243974336700",
+    message: "Votre livraison arrive dans 30 min 📦",
+  }),
+});
 
-Une réponse HTTP réussie ne garantit pas à elle seule que le message a été remis au destinataire. Vérifiez le résultat retourné par l'API et l'état du message.
+const data = await response.json();
+console.log(data);
+```
 
-Authentification des requêtes
+### cURL
 
-Selon l'implémentation, les requêtes protégées peuvent utiliser un en-tête "X-API-Key" ou une authentification "Bearer".
+```bash
+curl -X POST https://pywagate.onrender.com/api/messages/send \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: pwg_votre_cle_api" \
+  -d '{"to": "243974336700", "message": "Hello depuis cURL ! 🚀"}'
+```
 
-Exemple avec une clé API :
+### PHP
 
-X-API-Key: VOTRE_CLE_API
+```php
+<?php
+$url = "https://pywagate.onrender.com/api/messages/send";
+$data = [
+    "to" => "243974336700",
+    "message" => "Notification depuis PHP ⚡"
+];
 
-Ou avec un jeton Bearer :
+$ch = curl_init($url);
+curl_setopt($ch, CURLOPT_POST, true);
+curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
+curl_setopt($ch, CURLOPT_HTTPHEADER, [
+    "Content-Type: application/json",
+    "X-API-Key: pwg_votre_cle_api"
+]);
+curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 
-Authorization: Bearer VOTRE_JETON
+$response = curl_exec($ch);
+echo $response;
+?>
+```
 
-Utilisez le mécanisme réellement pris en charge par la route concernée. Évitez de transmettre des clés API dans les paramètres d'URL, car elles peuvent être conservées dans les journaux et l'historique du navigateur.
+### Cas d'usage courants
 
----
+#### 🛒 E-commerce — Confirmation de commande
+```python
+def on_order_confirmed(order):
+    requests.post(f"{API_URL}/api/messages/send",
+        json={
+            "to": order.customer_phone,
+            "message": f"✅ Commande #{order.id} confirmée !\n"
+                       f"Total: {order.total}$\n"
+                       f"Livraison estimée: {order.delivery_date}"
+        },
+        headers={"X-API-Key": API_KEY}
+    )
+```
 
-🗄️ Base de données
+#### 🏥 Santé — Rappel de rendez-vous
+```python
+def send_appointment_reminder(patient):
+    requests.post(f"{API_URL}/api/messages/send",
+        json={
+            "to": patient.phone,
+            "message": f"📅 Rappel: Votre rendez-vous avec Dr. {patient.doctor}\n"
+                       f"Date: {patient.appointment_date}\n"
+                       f"Lieu: {patient.clinic_address}"
+        },
+        headers={"X-API-Key": API_KEY}
+    )
+```
 
-Selon la version et la configuration, les données peuvent être réparties entre plusieurs tables.
-
-Table| Rôle
-"sessions"| Informations liées aux sessions
-"messages"| Historique des messages
-"webhooks"| Configuration des webhooks
-"api_keys"| Gestion des clés API
-"users"| Comptes utilisateurs
-"settings"| Paramètres du service
-
-La présence exacte de ces tables dépend des migrations et du code de la version installée.
-
-«Attention : les sessions WhatsApp et les identifiants associés sont sensibles. Protégez les fichiers de session, les sauvegardes et les accès à la base de données.»
-
----
-
-🔒 Sécurité
-
-PyWAGate comporte plusieurs mécanismes de sécurité dont la configuration et le fonctionnement doivent être vérifiés avant une mise en production.
-
-Clés API
-
-Les clés API permettent de contrôler l'accès aux routes protégées lorsque leur vérification est correctement activée.
-
-- Utilisez des clés différentes pour les applications et les environnements.
-- Révoquez les clés compromises.
-- Ne partagez pas une clé dans du code frontend public.
-- Vérifiez qu'aucune route sensible ne reste accessible sans authentification.
-
-Mots de passe et comptes
-
-Vérifiez notamment :
-
-- La méthode de hachage des mots de passe.
-- La protection contre les tentatives de connexion répétées.
-- Les autorisations associées à chaque utilisateur.
-- Le fonctionnement réel de la récupération de compte.
-- L'expiration et l'invalidation des jetons de session.
-
-Une clé de récupération ne doit pas être réutilisée directement comme jeton de session permanent.
-
-Webhooks
-
-Les webhooks peuvent utiliser une signature HMAC-SHA256 pour vérifier l'authenticité et l'intégrité des événements.
-
-Le destinataire doit vérifier la signature avec le secret partagé, selon le format implémenté par PyWAGate.
-
-Déploiement public
-
-Avant d'exposer le service à Internet :
-
-- Désactivez le mode debug.
-- Configurez une authentification obligatoire.
-- Limitez les origines CORS aux domaines nécessaires.
-- Utilisez HTTPS.
-- Protégez les routes d'administration.
-- Vérifiez les permissions d'accès aux sessions et aux messages.
-- Empêchez l'accès aux données d'un autre utilisateur.
-- Ajoutez une limitation des requêtes si nécessaire.
-- Protégez les secrets et les journaux.
-- Testez les sauvegardes et la restauration de la base de données.
-
-Cette liste constitue une base de vérification ; elle ne garantit pas que tous ces contrôles sont déjà présents dans le code.
-
----
-
-📱 À propos de la connexion WhatsApp
-
-PyWAGate utilise une intégration WhatsApp reposant sur une session liée à un téléphone et un QR code.
-
-Cette approche peut être sensible aux changements techniques de WhatsApp et entraîner des interruptions de session.
-
-- Ne partagez jamais le QR code de connexion.
-- Protégez les données de session.
-- Prévoyez une procédure de reconnexion.
-- Testez le comportement après un redémarrage du serveur.
-- N'utilisez pas le service pour envoyer des messages indésirables ou non sollicités.
-
-PyWAGate est un projet indépendant et n'est pas présenté comme un produit officiel de WhatsApp ou de Meta.
-
-Pour un service commercial destiné à fonctionner durablement, évaluez la WhatsApp Business Platform et son API Cloud officielle.
-
-""WhatsApp Business Platform" (https://img.shields.io/badge/WhatsApp%20Business%20Platform-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)" (https://developers.facebook.com/docs/whatsapp/)
-
-Consultez également les conditions et politiques applicables :
-
-- "Conditions d'utilisation de WhatsApp" (https://www.whatsapp.com/legal/terms-of-service)
-- "Politique WhatsApp Business" (https://whatsappbusiness.com/policy/)
+#### 🔔 Alertes — Monitoring serveur
+```python
+def alert_server_down(server_name, error):
+    requests.post(f"{API_URL}/api/messages/send",
+        json={
+            "to": "243974336700",
+            "message": f"🚨 ALERTE: {server_name} est DOWN !\n"
+                       f"Erreur: {error}\n"
+                       f"Heure: {datetime.now().isoformat()}"
+        },
+        headers={"X-API-Key": API_KEY}
+    )
+```
 
 ---
 
-🧪 Tests et vérifications
+## 🔧 Dépannage
 
-Avant de considérer le service comme prêt pour la production, vérifiez au minimum :
+### Problèmes courants
 
-1. Le démarrage de l'application.
-2. La connexion à SQLite ou PostgreSQL.
-3. La création et l'authentification des comptes.
-4. La création, l'utilisation et la révocation des clés API.
-5. Le démarrage d'une session WhatsApp.
-6. La récupération et l'affichage du QR code.
-7. L'envoi d'un message.
-8. La conservation de l'état de la session après redémarrage.
-9. La création et la suppression des webhooks.
-10. La vérification des signatures des événements.
-11. Le refus des accès non autorisés.
-12. L'isolation des données entre les utilisateurs.
-13. La gestion des erreurs et des interruptions réseau.
+| Problème | Solution |
+|---|---|
+| QR Code ne s'affiche pas | Vérifiez que la session est démarrée (`POST /api/sessions/start`) |
+| Message en mode SIMULATED | WhatsApp n'est pas connecté — scannez le QR Code |
+| `401 Unauthorized` | Vérifiez votre clé API (header `X-API-Key`) |
+| `403 Registration disabled` | L'admin a désactivé les inscriptions |
+| `Poetry not found` (Render) | Changez Start Command en `uvicorn main:app --host 0.0.0.0 --port $PORT` |
+| `pip install requirements.txt` | Ajoutez le flag `-r` : `pip install -r requirements.txt` |
+| Build failed sur Render | Vérifiez que `requirements.txt` est à la racine |
+| Crash WhatsApp / nil pointer | La session n'est pas connectée, attendez le QR scan |
+| Encoding errors (Windows) | Normal sur Windows — les emojis s'affichent sur le serveur Linux |
 
----
+### Vérifier la santé du service
 
-🛠️ Dépannage
+```bash
+curl https://pywagate.onrender.com/health
+# → {"status": "ok", "service": "pywa-gateway", "database": "neon-postgres", "version": "1.0.0"}
+```
 
-L'application ne démarre pas
+### Logs Render
 
-Vérifiez la version de Python, l'installation des dépendances et les messages d'erreur dans le terminal.
-
-pip install -r requirements.txt
-
-Impossible de se connecter à la base de données
-
-Vérifiez l'URL de connexion, les identifiants, les autorisations réseau et l'existence de la base de données.
-
-Le QR code ne s'affiche pas
-
-Vérifiez que la session a bien été démarrée, consultez les journaux et contrôlez la réponse de la route de récupération du QR code.
-
-L'envoi d'un message échoue
-
-Vérifiez la validité de la clé API, l'identifiant de session, le format du numéro et l'état de la connexion WhatsApp.
-
-Les webhooks ne reçoivent rien
-
-Vérifiez l'accessibilité de l'URL de destination, les réponses HTTP, les journaux du serveur et la configuration du webhook.
+Consultez les logs en temps réel dans le Dashboard Render → votre service → **Logs**.
 
 ---
 
-📄 Licence
+## 📦 Dépendances
 
-"License" (https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)
-
-PyWAGate est distribué sous la licence MIT.
-
-Cette licence autorise notamment l'utilisation, la copie, la modification, la fusion, la publication, la distribution, la sous-licence et la vente de copies du logiciel, sous réserve du respect de ses conditions.
-
-Copyright (c) 2026 Jeremih Odimba — Neptune Code
-
-Consultez le fichier ""LICENSE"" (LICENSE) pour prendre connaissance du texte intégral de la licence.
-
----
-
-🤝 Contributions
-
-Les suggestions, rapports de bugs et améliorations sont les bienvenus.
-
-Avant de proposer une modification :
-
-1. Vérifiez que le problème n'a pas déjà été signalé.
-2. Décrivez clairement le changement proposé.
-3. N'incluez aucun secret, jeton, numéro privé ou fichier de session.
-4. Testez les modifications avant de soumettre une contribution.
-
-"Contributions Welcome" (https://img.shields.io/badge/Contributions-Welcome-brightgreen?style=for-the-badge)
+```
+fastapi>=0.143.0        # Framework web async
+uvicorn>=0.54.0         # Serveur ASGI
+pydantic>=2.14.0        # Validation de données
+httpx>=0.28.1           # Client HTTP async
+neonize>=0.5.2          # Moteur WhatsApp Web
+psycopg>=3.3.6          # Driver PostgreSQL
+segno>=1.6.6            # Générateur QR Code
+pillow>=12.3.0          # Traitement d'images
+python-magic>=0.4.27    # Détection de types MIME
+phonenumbers>=9.0.41    # Validation de numéros
+```
 
 ---
 
-👨‍💻 Développé par
+## 📄 Licence
 
-Jeremih JR Odimba (Jokair)
-Neptune Code
+MIT License — Libre d'utilisation, modification et distribution.
 
-""GitHub" (https://img.shields.io/badge/GitHub-Odimba--Jeremy-181717?style=for-the-badge&logo=github&logoColor=white)" (https://github.com/Odimba-Jeremy)
+---
 
-PyWAGate — une passerelle API pour gérer les fonctionnalités WhatsApp prises en charge par le projet.
+<div align="center">
+
+**Made with ⚡ by [Jeremy Odimba](https://github.com/Odimba-Jeremy)**
+
+PyWAGate — Votre passerelle WhatsApp, gratuite et open source.
+
+</div>
